@@ -1150,7 +1150,7 @@
       </div>
 
       <section class="village-context-sources" aria-label="Selected village data status and provenance">
-        <h4 class="provenance-title">Data status & provenance</h4>
+        <h3 class="provenance-title">Data status & provenance</h3>
         <div id="village-context-provenance" class="context-source-list" role="status" aria-live="polite">
           Select a village to load its available data-source details.
         </div>
@@ -1158,7 +1158,7 @@
 
       <!-- Provenance & Governance Checklist -->
       <div class="provenance-section">
-        <h4 class="provenance-title">Model Governance & Provenance Checklist</h4>
+        <h3 class="provenance-title">Model Governance & Provenance Checklist</h3>
         <dl class="provenance-list" id="experimental-provenance">
           <div class="prov-row"><dt>Baseline output</dt><dd>Terrain + hydrology + historical rainfall</dd></div>
           <div class="prov-row"><dt>Model Type</dt><dd id="prov-model-type">Positive-Unlabeled weighted XGBoost proxy</dd></div>
@@ -1220,7 +1220,7 @@
                 <p class="text-muted text-xs">Unlabeled villages lack confirmed GSI inventory records but are never treated as negative evidence.</p>
               </div>
               <div class="pane-main">
-                <h4 class="section-subheading">Positive-Unlabeled Target Formulation (Phase A1 Gate)</h4>
+                <h3 class="section-subheading">Positive-Unlabeled Target Formulation (Phase A1 Gate)</h3>
                 <p class="text-secondary text-sm">
                   Because non-event dates in historical records cannot be proven to be true negative disaster absences (due to uninstrumented reporting), supervised binary classification would create synthetic bias. FloodGuard formulates spatial susceptibility under the defensible <strong>Positive-Unlabeled (PU) ML paradigm</strong>, learning relative susceptibility from validated positive inventory points without fabricating negative labels.
                 </p>
@@ -1282,7 +1282,7 @@
                 </div>
               </div>
               <div class="pane-main">
-                <h4 class="section-subheading">Leave-One-Taluk-Out (LOTO) spatial validation</h4>
+                <h3 class="section-subheading">Leave-One-Taluk-Out (LOTO) spatial validation</h3>
                 <p class="text-secondary text-sm">
                   Six explicit folds hold out one entire taluk per iteration. *These metrics score linked positives against unlabeled records encoded as class 0 by the weighted binary classifier; there are no verified negatives, so they are proxy metrics, not calibrated risk performance. Current weather is not a model input.
                 </p>
@@ -1400,7 +1400,7 @@
           <div class="tab-pane" id="tab-admin" role="tabpanel">
             <div class="pane-grid">
               <div class="admin-column">
-                <h4 class="section-subheading">Administrative Framework (Village Master)</h4>
+                <h3 class="section-subheading">Administrative Framework (Village Master)</h3>
                 <p id="village-summary" class="text-muted text-xs">Loading administrative boundary status…</p>
                 <div class="table-container compact-scroll">
                   <table class="data-table">
@@ -1418,7 +1418,7 @@
                 </div>
               </div>
               <div class="terrain-column">
-                <h4 class="section-subheading">SRTM 30m Digital Elevation Context</h4>
+                <h3 class="section-subheading">SRTM 30m Digital Elevation Context</h3>
                 <div id="terrain-cards" class="terrain-cards-grid"></div>
               </div>
             </div>
@@ -1426,7 +1426,7 @@
 
           <div class="tab-pane" id="tab-data-sources" role="tabpanel">
             <div class="pane-main">
-              <h4 class="section-subheading">Registered data sources</h4>
+              <h3 class="section-subheading">Registered data sources</h3>
               <p class="text-muted text-sm">Availability describes the project integration or local artifact, not guaranteed real-time service health. Partial coverage and DEMO data are identified in each source description.</p>
               <div class="table-container">
                 <table class="data-table">
