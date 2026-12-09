@@ -120,9 +120,7 @@
   }
 
   function renderOverview(overview) {
-    const { admin, users, notifications, email_safety, warning_summary } = overview;
-    $("admin-identity").textContent = `${admin.full_name} · SUPER_ADMIN`;
-    $("admin-identity").hidden = false;
+    const { users, notifications, warning_summary } = overview;
     $("btn-logout").hidden = false;
 
     $("kpi-total-users").textContent = String(users.total_users);
@@ -147,11 +145,6 @@
       stageContainer.append(badge);
     }
     $("kpi-warning-meta").textContent = warning_summary.mode_label || "Current-conditions mode";
-
-    const safetyText = email_safety.automatic_real_alerts_active
-      ? `Automatic real warning emails ACTIVE via ${email_safety.provider} (${email_safety.smtp_host}). Simulated rainfall scenarios remain strictly blocked.`
-      : `Automatic real warning emails DISABLED (${email_safety.safety_note}) Provider: ${email_safety.provider}.`;
-    $("safety-banner-text").textContent = safetyText;
   }
 
   function renderUsers(records) {
@@ -444,7 +437,6 @@
     state.users = [];
     state.notifications = [];
     state.notificationsLimit = 10;
-    $("admin-identity").textContent = "";
     $("kpi-total-users").textContent = "0";
     $("kpi-users-meta").textContent = "0 villages covered · 102 master";
     $("kpi-active-users").textContent = "0";
@@ -452,7 +444,6 @@
     $("kpi-total-emails").textContent = "0";
     $("kpi-emails-meta").textContent = "0 sent · 0 failed";
     $("kpi-warning-stages").textContent = "—";
-    $("safety-banner-text").textContent = "Authentication required.";
     renderUsers([]);
     renderNotifications([]);
     resetUserFormFields();
@@ -473,7 +464,6 @@
     $("dashboard-view").hidden = !authenticated;
     $("btn-logout").hidden = !authenticated;
     if (!authenticated) {
-      $("admin-identity").hidden = true;
       if (mode === "unauthenticated") {
         clearDashboardView();
       }

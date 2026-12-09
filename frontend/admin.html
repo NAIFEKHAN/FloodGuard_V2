@@ -8,16 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=20261209-admin-ui-2">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=20261209-admin-ui-3">
 </head>
 <body>
   <header class="admin-header">
     <a class="admin-brand" href="/" aria-label="FloodGuard home">
-      <span class="admin-brand-mark" aria-hidden="true">FG</span>
       <span><strong>FloodGuard</strong><small>Super Admin Dashboard</small></span>
     </a>
     <div class="admin-header-actions">
-      <span class="admin-identity" id="admin-identity" hidden></span>
       <a class="nav-link-btn" href="/">FloodGuard Map</a>
       <button class="btn-secondary" id="btn-logout" type="button" hidden>Logout</button>
     </div>
@@ -61,11 +59,6 @@
           <button class="btn-secondary" id="btn-refresh" type="button" aria-label="Refresh dashboard data">Refresh</button>
         </div>
       </div>
-
-      <section class="safety-banner" id="safety-banner" aria-live="polite">
-        <strong>Warning Data Safety Gate</strong>
-        <p id="safety-banner-text">Loading warning safety configuration…</p>
-      </section>
 
       <section class="kpi-grid" aria-label="Overview metrics">
         <article class="panel kpi-card">
@@ -344,6 +337,6 @@
     </div>
   </div>
 
-  <script src="/assets/js/admin.js?v=20261209-admin-ui-2"></script>
+  <script src="/assets/js/admin.js?v=20261209-admin-ui-3"></script>
 </body>
 </html>
