@@ -225,7 +225,13 @@ def test_user_crud_duplicate_email_village_filter_and_deactivation(
     overview = admin_client.get("/api/admin/overview", headers=headers).json()
     assert overview["users"]["total_users"] == 2
     assert overview["users"]["active_users"] == 1
+    assert overview["users"]["email_eligible_users"] == 1
+    assert overview["users"]["active_villages_with_users"] == 1
     assert overview["users"]["total_villages_with_users"] == 2
+    assert overview["warning_summary"]["coverage"]["total_village_master_count"] == 102
+    assert overview["email_safety"]["provider"] == "disabled"
+    assert overview["email_safety"]["real_warning_emails_enabled"] is False
+    assert overview["email_safety"]["verified_current_warning_source_configured"] is False
 
     deleted = admin_client.delete(
         f"/api/admin/users/{asha['user_id']}",

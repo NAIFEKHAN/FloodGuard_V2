@@ -57,7 +57,7 @@
       for (const v of villages) {
         const opt = document.createElement("option");
         opt.value = v.village_lgd_code;
-        opt.textContent = `${v.village_name_en} (${v.village_lgd_code}) · ${v.taluk_name_en}`;
+        opt.textContent = `${v.village_name_en} — LGD ${v.village_lgd_code} (${v.taluk_name_en})`;
         select.append(opt);
       }
       if (current) select.value = current;
@@ -76,7 +76,7 @@
 
     $("kpi-total-villages").textContent = String(users.total_villages_with_users);
     $("kpi-villages-meta").textContent =
-      `${users.active_villages_with_users} with active residents`;
+      `${users.active_villages_with_users} with active residents · 102 master villages`;
 
     const counts = warning_summary.stage_counts || {};
     const stageContainer = $("kpi-warning-stages");
@@ -91,7 +91,7 @@
 
     $("kpi-total-emails").textContent = String(notifications.total);
     $("kpi-emails-meta").textContent =
-      `${notifications.sent} sent · ${notifications.failed} failed · ${notifications.test_emails} test`;
+      `${notifications.sent} sent · ${notifications.failed} failed · ${notifications.test_emails} demo/test`;
 
     const safetyText = email_safety.automatic_real_alerts_active
       ? `Automatic real warning emails ACTIVE via ${email_safety.provider} (${email_safety.smtp_host}). Simulated rainfall scenarios remain strictly blocked.`
@@ -125,21 +125,25 @@
       tdName.append(strong, emailSpan);
 
       const tdVillage = document.createElement("td");
-      tdVillage.textContent = user.village_name;
+      const villageName = document.createElement("span");
+      villageName.className = "village-cell-name";
+      villageName.textContent = user.village_name;
       const codeSpan = document.createElement("span");
       codeSpan.className = "sub-meta mono";
       codeSpan.textContent = `LGD ${user.village_lgd_code}`;
-      tdVillage.append(codeSpan);
+      tdVillage.append(villageName, codeSpan);
 
       const tdPrefs = document.createElement("td");
+      const prefGroup = document.createElement("div");
+      prefGroup.className = "badge-group";
       const optBadge = document.createElement("span");
       optBadge.className = `badge ${user.email_notifications_enabled ? "badge-active" : "badge-inactive"}`;
       optBadge.textContent = user.email_notifications_enabled ? "Opted In" : "Opted Out";
       const verBadge = document.createElement("span");
       verBadge.className = `badge ${user.email_verified ? "badge-active" : "badge-yellow"}`;
-      verBadge.style.marginLeft = "4px";
       verBadge.textContent = user.email_verified ? "Verified" : "Unverified";
-      tdPrefs.append(optBadge, verBadge);
+      prefGroup.append(optBadge, verBadge);
+      tdPrefs.append(prefGroup);
 
       const tdStatus = document.createElement("td");
       const statusBadge = document.createElement("span");
@@ -203,22 +207,25 @@
       tdTime.textContent = formatDate(item.sent_at || item.created_at);
 
       const tdVillage = document.createElement("td");
-      tdVillage.textContent = item.village_name;
+      const notifGroup = document.createElement("div");
+      notifGroup.className = "badge-group";
+      const notifVillage = document.createElement("span");
+      notifVillage.className = "village-cell-name";
+      notifVillage.textContent = item.village_name;
       const stageBadge = document.createElement("span");
       stageBadge.className = `badge badge-${item.warning_stage}`;
-      stageBadge.style.marginLeft = "6px";
       stageBadge.textContent = String(item.warning_stage).toUpperCase();
-      tdVillage.append(stageBadge);
+      notifGroup.append(notifVillage, stageBadge);
       if (item.is_test) {
         const testBadge = document.createElement("span");
         testBadge.className = "badge badge-test";
-        testBadge.style.marginLeft = "4px";
-        testBadge.textContent = "TEST";
-        tdVillage.append(testBadge);
+        testBadge.textContent = "DEMO / TEST";
+        notifGroup.append(testBadge);
       }
+      tdVillage.append(notifGroup);
 
       const tdRecipient = document.createElement("td");
-      tdRecipient.className = "mono";
+      tdRecipient.className = "mono cell-wrap";
       tdRecipient.textContent = item.recipient_email;
 
       const tdStatus = document.createElement("td");
@@ -228,7 +235,7 @@
       tdStatus.append(statusBadge);
 
       const tdResp = document.createElement("td");
-      tdResp.className = "sub-meta";
+      tdResp.className = "sub-meta cell-wrap";
       tdResp.textContent = item.error_message || item.provider_response || item.provider;
 
       const tdAction = document.createElement("td");
@@ -259,6 +266,8 @@
     $("btn-cancel-edit").hidden = true;
     showMessage($("user-form-error"), "");
     showMessage($("user-form-success"), "");
+    $("user-form-heading").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("user-name").focus();
   }
 
   function startEditUser(user) {
@@ -275,6 +284,8 @@
     $("btn-cancel-edit").hidden = false;
     showMessage($("user-form-error"), "");
     showMessage($("user-form-success"), "");
+    $("user-form-heading").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("user-name").focus();
   }
 
   async function loadUsers() {
@@ -315,27 +326,54 @@
   }
 
   async function toggleUserStatus(user) {
+    showMessage($("users-table-error"), "");
     const action = user.account_status === "active" ? "deactivate" : "activate";
-    await apiFetch(`/api/admin/users/${encodeURIComponent(user.user_id)}/${action}`, {
-      method: "POST",
-    });
-    await loadDashboard();
+    try {
+      await apiFetch(`/api/admin/users/${encodeURIComponent(user.user_id)}/${action}`, {
+        method: "POST",
+      });
+      await loadDashboard();
+    } catch (error) {
+      if (error.status === 401) {
+        showAuthenticated(false);
+        return;
+      }
+      showMessage($("users-table-error"), error.message || "Could not update resident status.");
+    }
   }
 
   async function deleteUser(user) {
+    showMessage($("users-table-error"), "");
     if (!window.confirm(`Delete resident ${user.full_name} (${user.email})?`)) return;
-    await apiFetch(`/api/admin/users/${encodeURIComponent(user.user_id)}`, {
-      method: "DELETE",
-    });
-    if ($("user-id").value === user.user_id) resetUserForm();
-    await loadDashboard();
+    try {
+      await apiFetch(`/api/admin/users/${encodeURIComponent(user.user_id)}`, {
+        method: "DELETE",
+      });
+      if ($("user-id").value === user.user_id) resetUserForm();
+      await loadDashboard();
+    } catch (error) {
+      if (error.status === 401) {
+        showAuthenticated(false);
+        return;
+      }
+      showMessage($("users-table-error"), error.message || "Could not delete resident.");
+    }
   }
 
   async function retryNotification(notificationId) {
-    await apiFetch(`/api/admin/notifications/${encodeURIComponent(notificationId)}/retry`, {
-      method: "POST",
-    });
-    await loadDashboard();
+    showMessage($("notifications-table-error"), "");
+    try {
+      await apiFetch(`/api/admin/notifications/${encodeURIComponent(notificationId)}/retry`, {
+        method: "POST",
+      });
+      await loadDashboard();
+    } catch (error) {
+      if (error.status === 401) {
+        showAuthenticated(false);
+        return;
+      }
+      showMessage($("notifications-table-error"), error.message || "Could not retry email.");
+    }
   }
 
   function showAuthenticated(authenticated) {
@@ -396,22 +434,32 @@
     };
     try {
       if (userId) {
-        await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+        const saved = await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
           method: "PATCH",
           body: JSON.stringify(body),
         });
         resetUserForm();
-        showMessage($("user-form-success"), "Resident updated.");
+        showMessage(
+          $("user-form-success"),
+          `Resident updated (${saved.village_name} — LGD ${saved.village_lgd_code}).`
+        );
       } else {
-        await apiFetch("/api/admin/users", {
+        const saved = await apiFetch("/api/admin/users", {
           method: "POST",
           body: JSON.stringify(body),
         });
         resetUserForm();
-        showMessage($("user-form-success"), "Resident added.");
+        showMessage(
+          $("user-form-success"),
+          `Resident added (${saved.village_name} — LGD ${saved.village_lgd_code}).`
+        );
       }
       await loadDashboard();
     } catch (error) {
+      if (error.status === 401) {
+        showAuthenticated(false);
+        return;
+      }
       showMessage($("user-form-error"), error.message || "Could not save resident.");
     }
   });

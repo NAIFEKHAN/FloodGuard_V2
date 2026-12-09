@@ -66,9 +66,9 @@
           <p class="kpi-meta" id="kpi-users-meta">0 active · 0 verified opt-in</p>
         </article>
         <article class="panel kpi-card">
-          <p class="eyebrow">COVERED VILLAGES</p>
+          <p class="eyebrow">VILLAGES WITH RESIDENTS</p>
           <p class="kpi-value" id="kpi-total-villages">0</p>
-          <p class="kpi-meta" id="kpi-villages-meta">Across Nilgiris Village Master</p>
+          <p class="kpi-meta" id="kpi-villages-meta">0 with active residents · 102 master villages</p>
         </article>
         <article class="panel kpi-card">
           <p class="eyebrow">CURRENT WARNING STAGES</p>
@@ -76,9 +76,9 @@
           <p class="kpi-meta" id="kpi-warning-meta">Current-conditions mode</p>
         </article>
         <article class="panel kpi-card">
-          <p class="eyebrow">RECENT EMAIL ALERTS</p>
+          <p class="eyebrow">EMAIL ALERTS LOGGED</p>
           <p class="kpi-value" id="kpi-total-emails">0</p>
-          <p class="kpi-meta" id="kpi-emails-meta">0 sent · 0 failed · 0 test</p>
+          <p class="kpi-meta" id="kpi-emails-meta">0 sent · 0 failed · 0 demo/test</p>
         </article>
       </section>
 
@@ -121,6 +121,7 @@
               </tbody>
             </table>
           </div>
+          <p class="form-error" id="users-table-error" role="alert" hidden></p>
         </section>
 
         <section class="panel form-panel" aria-labelledby="user-form-heading">
@@ -182,40 +183,46 @@
           </div>
           <p class="muted-copy">Evaluate FloodGuard's supported warning progression (<code>green</code> Normal/Low → <code>yellow</code> Watch/Medium → <code>orange</code> Prepare/High → <code>red</code> Warning/Critical) using the 40-village model and warning engine. Demonstration emails are always tagged <code>[DEMO SCENARIO]</code> and never presented as real emergency alerts.</p>
           <form id="demo-scenario-form" class="demo-form">
-            <label class="field">
-              <span>Village</span>
-              <select id="demo-village" required>
-                <option value="">Select village…</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Demo warning level</span>
-              <select id="demo-level">
-                <option value="">Use Rainfall Scenario output</option>
-                <option value="low">Low — green (Normal)</option>
-                <option value="medium">Medium — yellow (Watch)</option>
-                <option value="high">High — orange (Prepare)</option>
-                <option value="critical">Critical — red (Warning)</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Rainfall Scenario preset</span>
-              <select id="demo-rainfall-scenario">
-                <option value="baseline">Baseline (1.0×)</option>
-                <option value="moderate">Moderate (0.75×)</option>
-                <option value="heavy" selected>Heavy (1.5×)</option>
-                <option value="extreme">Extreme (2.5×)</option>
-              </select>
-            </label>
-            <label class="checkbox-field">
-              <input id="demo-send-emails" type="checkbox">
-              <span>Send [DEMO SCENARIO] emails to verified village residents</span>
-            </label>
-            <label class="checkbox-field">
-              <input id="demo-reset-baseline" type="checkbox">
-              <span>Reset demo stage baseline</span>
-            </label>
-            <button class="btn-primary" id="demo-submit" type="submit">Run Demo Scenario</button>
+            <div class="demo-fields-grid">
+              <label class="field">
+                <span>Village</span>
+                <select id="demo-village" required>
+                  <option value="">Select a village…</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Demo warning level</span>
+                <select id="demo-level">
+                  <option value="">Use Rainfall Scenario output</option>
+                  <option value="low">Low — green (Normal)</option>
+                  <option value="medium">Medium — yellow (Watch)</option>
+                  <option value="high">High — orange (Prepare)</option>
+                  <option value="critical">Critical — red (Warning)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Rainfall Scenario preset</span>
+                <select id="demo-rainfall-scenario">
+                  <option value="baseline">Baseline (1.0×)</option>
+                  <option value="moderate">Moderate (0.75×)</option>
+                  <option value="heavy" selected>Heavy (1.5×)</option>
+                  <option value="extreme">Extreme (2.5×)</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-actions-row">
+              <div class="checkbox-group">
+                <label class="checkbox-field">
+                  <input id="demo-send-emails" type="checkbox">
+                  <span>Send [DEMO SCENARIO] emails to verified village residents</span>
+                </label>
+                <label class="checkbox-field">
+                  <input id="demo-reset-baseline" type="checkbox">
+                  <span>Reset demo stage baseline</span>
+                </label>
+              </div>
+              <button class="btn-primary" id="demo-submit" type="submit">Run Demo Scenario</button>
+            </div>
           </form>
           <p class="form-error" id="demo-error" role="alert" hidden></p>
           <p class="form-success" id="demo-success" role="status" hidden></p>
@@ -242,7 +249,7 @@
             <label class="field">
               <span>Village</span>
               <select id="test-village" required>
-                <option value="">Select village…</option>
+                <option value="">Select a village…</option>
               </select>
             </label>
             <label class="field">
@@ -289,6 +296,7 @@
               </tbody>
             </table>
           </div>
+          <p class="form-error" id="notifications-table-error" role="alert" hidden></p>
         </section>
       </div>
     </section>
