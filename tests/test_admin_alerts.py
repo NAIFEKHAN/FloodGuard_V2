@@ -525,9 +525,42 @@ def test_email_success_failure_retry_and_test_email_mode(
     assert retried_notif["status"] == "sent"
     assert retried_notif["is_test"] is True
     assert retried_notif["sent_at"] is not None
+    assert "Accepted by SMTP relay" in (retried_notif["provider_response"] or "")
+    assert "verify provider logs for final delivery" in (retried_notif["provider_response"] or "")
     assert len(sent_payloads) == 1
     assert sent_payloads[0]["subject"].startswith("[TEST EMAIL] FloodGuard Warning")
     assert "Kodanad" in sent_payloads[0]["body"]
+
+    # Display-name EMAIL_FROM passes validation; malformed EMAIL_FROM fails cleanly
+    monkeypatch.setenv("EMAIL_FROM", "college <portfoliog16@gmail.com>")
+    display_resp = admin_client.post(
+        "/api/admin/notifications/test-email",
+        headers=headers,
+        json={
+            "recipient_email": "dev-check@example.org",
+            "village_lgd_code": VILLAGE_KODANAD,
+            "stage": "orange",
+        },
+    )
+    assert display_resp.status_code == 200
+    assert display_resp.json()["notification"]["status"] == "sent"
+
+    monkeypatch.setenv("EMAIL_FROM", "not-an-email-address")
+    bad_from_resp = admin_client.post(
+        "/api/admin/notifications/test-email",
+        headers=headers,
+        json={
+            "recipient_email": "dev-check@example.org",
+            "village_lgd_code": VILLAGE_KODANAD,
+            "stage": "orange",
+        },
+    )
+    assert bad_from_resp.status_code == 200
+    bad_notif = bad_from_resp.json()["notification"]
+    assert bad_notif["status"] == "failed"
+    assert "EMAIL_FROM must contain a valid sender email address" in (
+        bad_notif["error_message"] or ""
+    )
 
 
 def test_migration_preserves_existing_sensor_and_warning_history_data(

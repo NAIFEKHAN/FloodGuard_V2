@@ -8,6 +8,7 @@ import smtplib
 import time
 from dataclasses import dataclass
 from email.message import EmailMessage
+from email.utils import parseaddr
 from html import escape
 from typing import Any, Callable
 
@@ -183,6 +184,13 @@ def send_via_smtp(
         raise RuntimeError(
             "SMTP configuration is incomplete (SMTP_HOST and EMAIL_FROM are required)."
         )
+    _, from_addr = parseaddr(config.email_from)
+    try:
+        admin_store.normalize_email(from_addr)
+    except ValueError as exc:
+        raise RuntimeError(
+            "EMAIL_FROM must contain a valid sender email address."
+        ) from exc
 
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -208,7 +216,10 @@ def send_via_smtp(
 
     if refused:
         raise smtplib.SMTPRecipientsRefused(refused)
-    return f"Accepted by SMTP server {config.smtp_host}:{config.smtp_port}"
+    return (
+        f"Accepted by SMTP relay {config.smtp_host}:{config.smtp_port} "
+        "(queued; verify provider logs for final delivery)"
+    )
 
 
 def build_warning_email(
