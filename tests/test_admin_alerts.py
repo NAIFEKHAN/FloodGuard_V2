@@ -80,8 +80,8 @@ def test_super_admin_login_logout_expiration_and_unauthorized_rejection(
     assert "FloodGuard | Super Admin Console" in page.text
     assert 'id="login-view" hidden' in page.text
     assert 'id="dashboard-view" hidden' in page.text
-    assert "admin.css?v=20261209-admin-auth-1" in page.text
-    assert "admin.js?v=20261209-admin-auth-1" in page.text
+    assert "admin.css?v=20261209-admin-ui-2" in page.text
+    assert "admin.js?v=20261209-admin-ui-2" in page.text
 
     css_resp = admin_client.get("/assets/css/admin.css")
     assert css_resp.status_code == 200

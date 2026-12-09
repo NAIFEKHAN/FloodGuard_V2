@@ -3,13 +3,23 @@
 
   const $ = id => document.getElementById(id);
 
+  const STAGE_SUBJECT_LABELS = {
+    green: "Normal Status Update",
+    yellow: "Watch Risk Alert",
+    orange: "Prepare Risk Alert",
+    red: "High Risk Alert",
+  };
+
   const state = {
     villages: [],
     users: [],
     notifications: [],
+    notificationsLimit: 10,
+    activeModalId: null,
   };
 
   function showMessage(el, text) {
+    if (!el) return;
     el.textContent = text;
     el.hidden = !text;
   }
@@ -44,9 +54,42 @@
     return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
   }
 
+  function openModal(modalId, focusEl = null) {
+    closeAllModals();
+    const modal = $(modalId);
+    if (!modal) return;
+    modal.hidden = false;
+    state.activeModalId = modalId;
+    document.body.classList.add("modal-open");
+    if (focusEl && typeof focusEl.focus === "function") {
+      focusEl.focus();
+    }
+  }
+
+  function closeModal(modalId) {
+    const modal = $(modalId);
+    if (!modal) return;
+    modal.hidden = true;
+    if (state.activeModalId === modalId) {
+      state.activeModalId = null;
+    }
+    if (!document.querySelector(".modal-backdrop:not([hidden])")) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function closeAllModals() {
+    for (const modal of document.querySelectorAll(".modal-backdrop")) {
+      modal.hidden = true;
+    }
+    state.activeModalId = null;
+    document.body.classList.remove("modal-open");
+  }
+
   function populateVillageSelects(villages) {
     const targets = [$("filter-village"), $("user-village"), $("test-village"), $("demo-village")];
     for (const select of targets) {
+      if (!select) continue;
       const current = select.value;
       const firstLabel = select.id === "filter-village" ? "All villages" : "Select a village…";
       select.replaceChildren();
@@ -62,6 +105,18 @@
       }
       if (current) select.value = current;
     }
+    updateTestSubjectPreview();
+  }
+
+  function updateTestSubjectPreview() {
+    const preview = $("test-subject-preview");
+    if (!preview) return;
+    const villageCode = $("test-village").value;
+    const stage = $("test-stage").value || "orange";
+    const match = state.villages.find(v => v.village_lgd_code === villageCode);
+    const villageName = match ? match.village_name_en : "[Selected Village]";
+    const subjectLabel = STAGE_SUBJECT_LABELS[stage] || "Prepare Risk Alert";
+    preview.textContent = `[TEST EMAIL] FloodGuard Warning — ${subjectLabel} for ${villageName}`;
   }
 
   function renderOverview(overview) {
@@ -72,11 +127,15 @@
 
     $("kpi-total-users").textContent = String(users.total_users);
     $("kpi-users-meta").textContent =
-      `${users.active_users} active · ${users.email_eligible_users} verified opt-in`;
+      `${users.total_villages_with_users} villages covered · 102 master`;
 
-    $("kpi-total-villages").textContent = String(users.total_villages_with_users);
-    $("kpi-villages-meta").textContent =
-      `${users.active_villages_with_users} with active residents · 102 master villages`;
+    $("kpi-active-users").textContent = String(users.active_users);
+    $("kpi-active-meta").textContent =
+      `${users.email_eligible_users} verified opt-in`;
+
+    $("kpi-total-emails").textContent = String(notifications.total);
+    $("kpi-emails-meta").textContent =
+      `${notifications.sent} sent · ${notifications.failed} failed`;
 
     const counts = warning_summary.stage_counts || {};
     const stageContainer = $("kpi-warning-stages");
@@ -89,25 +148,40 @@
     }
     $("kpi-warning-meta").textContent = warning_summary.mode_label || "Current-conditions mode";
 
-    $("kpi-total-emails").textContent = String(notifications.total);
-    $("kpi-emails-meta").textContent =
-      `${notifications.sent} sent · ${notifications.failed} failed · ${notifications.test_emails} demo/test`;
-
     const safetyText = email_safety.automatic_real_alerts_active
       ? `Automatic real warning emails ACTIVE via ${email_safety.provider} (${email_safety.smtp_host}). Simulated rainfall scenarios remain strictly blocked.`
-      : `Automatic real warning emails are DISABLED (${email_safety.safety_note}) Provider: ${email_safety.provider}.`;
+      : `Automatic real warning emails DISABLED (${email_safety.safety_note}) Provider: ${email_safety.provider}.`;
     $("safety-banner-text").textContent = safetyText;
   }
 
   function renderUsers(records) {
     const tbody = $("users-tbody");
     tbody.replaceChildren();
+    $("users-count-pill").textContent = `${records.length} ${records.length === 1 ? "resident" : "residents"}`;
+
     if (!records.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
       cell.colSpan = 6;
       cell.className = "empty-cell";
-      cell.textContent = "No matching resident users.";
+
+      const emptyWrap = document.createElement("div");
+      emptyWrap.className = "empty-state";
+      const msg = document.createElement("p");
+      const hasFilters = Boolean(
+        $("filter-search").value.trim() || $("filter-village").value || $("filter-status").value
+      );
+      msg.textContent = hasFilters
+        ? "No residents match the current search or filters."
+        : "No residents registered yet.";
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "btn-primary btn-sm";
+      addBtn.textContent = "+ Add Resident";
+      addBtn.addEventListener("click", openAddResidentModal);
+
+      emptyWrap.append(msg, addBtn);
+      cell.append(emptyWrap);
       row.append(cell);
       tbody.append(row);
       return;
@@ -119,10 +193,17 @@
       const tdName = document.createElement("td");
       const strong = document.createElement("strong");
       strong.textContent = user.full_name;
-      const emailSpan = document.createElement("span");
-      emailSpan.className = "sub-meta mono";
-      emailSpan.textContent = user.email + (user.phone_number ? ` · ${user.phone_number}` : "");
-      tdName.append(strong, emailSpan);
+      tdName.append(strong);
+      if (user.phone_number) {
+        const phoneSpan = document.createElement("span");
+        phoneSpan.className = "sub-meta mono";
+        phoneSpan.textContent = user.phone_number;
+        tdName.append(phoneSpan);
+      }
+
+      const tdEmail = document.createElement("td");
+      tdEmail.className = "mono cell-wrap";
+      tdEmail.textContent = user.email;
 
       const tdVillage = document.createElement("td");
       const villageName = document.createElement("span");
@@ -151,10 +232,6 @@
       statusBadge.textContent = user.account_status.toUpperCase();
       tdStatus.append(statusBadge);
 
-      const tdCreated = document.createElement("td");
-      tdCreated.className = "sub-meta";
-      tdCreated.textContent = formatDate(user.created_at);
-
       const tdActions = document.createElement("td");
       const wrap = document.createElement("div");
       wrap.className = "row-actions";
@@ -163,7 +240,7 @@
       editBtn.type = "button";
       editBtn.className = "btn-xs";
       editBtn.textContent = "Edit";
-      editBtn.addEventListener("click", () => startEditUser(user));
+      editBtn.addEventListener("click", () => openEditResidentModal(user));
 
       const toggleBtn = document.createElement("button");
       toggleBtn.type = "button";
@@ -180,18 +257,35 @@
       wrap.append(editBtn, toggleBtn, delBtn);
       tdActions.append(wrap);
 
-      tr.append(tdName, tdVillage, tdPrefs, tdStatus, tdCreated, tdActions);
+      tr.append(tdName, tdEmail, tdVillage, tdPrefs, tdStatus, tdActions);
       tbody.append(tr);
     }
+  }
+
+  function resolveNotificationType(item) {
+    const subject = String(item.subject || "");
+    if (subject.startsWith("[DEMO SCENARIO]")) {
+      return { label: "DEMO", cls: "badge-demo" };
+    }
+    if (item.is_test) {
+      return { label: "TEST", cls: "badge-test" };
+    }
+    return { label: "ALERT", cls: "badge-active" };
   }
 
   function renderNotifications(records) {
     const tbody = $("notifications-tbody");
     tbody.replaceChildren();
+    const isExpanded = state.notificationsLimit > 10;
+    $("notifications-count-pill").textContent = isExpanded
+      ? `Showing ${records.length}`
+      : `Recent ${Math.min(records.length, 10)}`;
+    $("btn-notifications-view-all").textContent = isExpanded ? "Show Recent" : "View All";
+
     if (!records.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 6;
+      cell.colSpan = 5;
       cell.className = "empty-cell";
       cell.textContent = "No email notifications recorded yet.";
       row.append(cell);
@@ -206,6 +300,10 @@
       tdTime.className = "sub-meta";
       tdTime.textContent = formatDate(item.sent_at || item.created_at);
 
+      const tdRecipient = document.createElement("td");
+      tdRecipient.className = "mono cell-wrap";
+      tdRecipient.textContent = item.recipient_email;
+
       const tdVillage = document.createElement("td");
       const notifGroup = document.createElement("div");
       notifGroup.className = "badge-group";
@@ -216,46 +314,51 @@
       stageBadge.className = `badge badge-${item.warning_stage}`;
       stageBadge.textContent = String(item.warning_stage).toUpperCase();
       notifGroup.append(notifVillage, stageBadge);
-      if (item.is_test) {
-        const testBadge = document.createElement("span");
-        testBadge.className = "badge badge-test";
-        testBadge.textContent = "DEMO / TEST";
-        notifGroup.append(testBadge);
-      }
       tdVillage.append(notifGroup);
 
-      const tdRecipient = document.createElement("td");
-      tdRecipient.className = "mono cell-wrap";
-      tdRecipient.textContent = item.recipient_email;
+      const tdType = document.createElement("td");
+      const typeInfo = resolveNotificationType(item);
+      const typeBadge = document.createElement("span");
+      typeBadge.className = `badge ${typeInfo.cls}`;
+      typeBadge.textContent = typeInfo.label;
+      tdType.append(typeBadge);
 
       const tdStatus = document.createElement("td");
+      const statusStack = document.createElement("div");
+      statusStack.className = "status-stack";
+      const statusRow = document.createElement("div");
+      statusRow.className = "status-row";
+
       const statusBadge = document.createElement("span");
       statusBadge.className = `badge badge-${item.status}`;
       statusBadge.textContent = `${String(item.status).toUpperCase()} (${item.attempt_count})`;
-      tdStatus.append(statusBadge);
+      statusRow.append(statusBadge);
 
-      const tdResp = document.createElement("td");
-      tdResp.className = "sub-meta cell-wrap";
-      tdResp.textContent = item.error_message || item.provider_response || item.provider;
-
-      const tdAction = document.createElement("td");
       if (item.status === "failed") {
         const retryBtn = document.createElement("button");
         retryBtn.type = "button";
         retryBtn.className = "btn-xs";
         retryBtn.textContent = "Retry";
         retryBtn.addEventListener("click", () => retryNotification(item.notification_id));
-        tdAction.append(retryBtn);
-      } else {
-        tdAction.textContent = "—";
+        statusRow.append(retryBtn);
       }
 
-      tr.append(tdTime, tdVillage, tdRecipient, tdStatus, tdResp, tdAction);
+      statusStack.append(statusRow);
+      const detailText = item.error_message || item.provider_response || item.provider;
+      if (detailText) {
+        const detail = document.createElement("span");
+        detail.className = "sub-meta cell-wrap";
+        detail.textContent = detailText;
+        statusStack.append(detail);
+      }
+      tdStatus.append(statusStack);
+
+      tr.append(tdTime, tdRecipient, tdVillage, tdType, tdStatus);
       tbody.append(tr);
     }
   }
 
-  function resetUserForm() {
+  function resetUserFormFields() {
     $("user-id").value = "";
     $("user-form").reset();
     $("user-email-enabled").checked = true;
@@ -263,14 +366,15 @@
     $("user-status").value = "active";
     $("user-form-heading").textContent = "Add Resident";
     $("user-form-submit").textContent = "Save Resident";
-    $("btn-cancel-edit").hidden = true;
     showMessage($("user-form-error"), "");
-    showMessage($("user-form-success"), "");
-    $("user-form-heading").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    $("user-name").focus();
   }
 
-  function startEditUser(user) {
+  function openAddResidentModal() {
+    resetUserFormFields();
+    openModal("resident-modal", $("user-name"));
+  }
+
+  function openEditResidentModal(user) {
     $("user-id").value = user.user_id;
     $("user-name").value = user.full_name;
     $("user-email").value = user.email;
@@ -281,11 +385,21 @@
     $("user-email-verified").checked = Boolean(user.email_verified);
     $("user-form-heading").textContent = "Edit Resident";
     $("user-form-submit").textContent = "Update Resident";
-    $("btn-cancel-edit").hidden = false;
     showMessage($("user-form-error"), "");
-    showMessage($("user-form-success"), "");
-    $("user-form-heading").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    $("user-name").focus();
+    openModal("resident-modal", $("user-name"));
+  }
+
+  function openTestEmailModal() {
+    showMessage($("test-email-error"), "");
+    showMessage($("test-email-success"), "");
+    updateTestSubjectPreview();
+    openModal("test-email-modal", $("test-recipient-email"));
+  }
+
+  function openDemoScenarioModal() {
+    showMessage($("demo-error"), "");
+    showMessage($("demo-success"), "");
+    openModal("demo-scenario-modal", $("demo-village"));
   }
 
   async function loadUsers() {
@@ -306,8 +420,8 @@
     const params = new URLSearchParams();
     const status = $("filter-notification-status").value;
     if (status) params.set("status", status);
-    const query = params.toString() ? `?${params}` : "";
-    const data = await apiFetch(`/api/admin/notifications${query}`);
+    params.set("limit", String(state.notificationsLimit));
+    const data = await apiFetch(`/api/admin/notifications?${params}`);
     state.notifications = data.records;
     renderNotifications(state.notifications);
   }
@@ -326,20 +440,23 @@
   }
 
   function clearDashboardView() {
+    closeAllModals();
     state.users = [];
     state.notifications = [];
+    state.notificationsLimit = 10;
     $("admin-identity").textContent = "";
     $("kpi-total-users").textContent = "0";
-    $("kpi-users-meta").textContent = "0 active · 0 verified opt-in";
-    $("kpi-total-villages").textContent = "0";
-    $("kpi-villages-meta").textContent = "0 with active residents · 102 master villages";
-    $("kpi-warning-stages").textContent = "—";
+    $("kpi-users-meta").textContent = "0 villages covered · 102 master";
+    $("kpi-active-users").textContent = "0";
+    $("kpi-active-meta").textContent = "0 verified opt-in";
     $("kpi-total-emails").textContent = "0";
-    $("kpi-emails-meta").textContent = "0 sent · 0 failed · 0 demo/test";
+    $("kpi-emails-meta").textContent = "0 sent · 0 failed";
+    $("kpi-warning-stages").textContent = "—";
     $("safety-banner-text").textContent = "Authentication required.";
     renderUsers([]);
     renderNotifications([]);
-    resetUserForm();
+    resetUserFormFields();
+    showMessage($("users-feedback"), "");
     showMessage($("users-table-error"), "");
     showMessage($("notifications-table-error"), "");
     showMessage($("test-email-error"), "");
@@ -375,12 +492,17 @@
 
   async function toggleUserStatus(user) {
     showMessage($("users-table-error"), "");
+    showMessage($("users-feedback"), "");
     const action = user.account_status === "active" ? "deactivate" : "activate";
     try {
       await apiFetch(`/api/admin/users/${encodeURIComponent(user.user_id)}/${action}`, {
         method: "POST",
       });
       await loadDashboard();
+      showMessage(
+        $("users-feedback"),
+        `Resident ${user.full_name} ${action === "activate" ? "activated" : "deactivated"}.`
+      );
     } catch (error) {
       if (error.status === 401) {
         handleUnauthorized();
@@ -392,13 +514,15 @@
 
   async function deleteUser(user) {
     showMessage($("users-table-error"), "");
+    showMessage($("users-feedback"), "");
     if (!window.confirm(`Delete resident ${user.full_name} (${user.email})?`)) return;
     try {
       await apiFetch(`/api/admin/users/${encodeURIComponent(user.user_id)}`, {
         method: "DELETE",
       });
-      if ($("user-id").value === user.user_id) resetUserForm();
+      if ($("user-id").value === user.user_id) resetUserFormFields();
       await loadDashboard();
+      showMessage($("users-feedback"), `Resident ${user.full_name} deleted.`);
     } catch (error) {
       if (error.status === 401) {
         handleUnauthorized();
@@ -463,14 +587,34 @@
     });
   });
 
-  $("btn-new-user").addEventListener("click", resetUserForm);
-  $("btn-cancel-edit").addEventListener("click", resetUserForm);
+  $("btn-new-user").addEventListener("click", openAddResidentModal);
+  $("btn-table-add-user").addEventListener("click", openAddResidentModal);
+  $("btn-open-test-email").addEventListener("click", openTestEmailModal);
+  $("btn-open-demo-scenario").addEventListener("click", openDemoScenarioModal);
+
+  for (const btn of document.querySelectorAll("[data-close-modal]")) {
+    btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+  }
+
+  for (const backdrop of document.querySelectorAll(".modal-backdrop")) {
+    backdrop.addEventListener("click", event => {
+      if (event.target === backdrop) closeModal(backdrop.id);
+    });
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.activeModalId) {
+      closeModal(state.activeModalId);
+    }
+  });
 
   $("user-form").addEventListener("submit", async event => {
     event.preventDefault();
     showMessage($("user-form-error"), "");
-    showMessage($("user-form-success"), "");
+    showMessage($("users-feedback"), "");
+    const submitBtn = $("user-form-submit");
     const userId = $("user-id").value;
+    const isEdit = Boolean(userId);
     const body = {
       full_name: $("user-name").value.trim(),
       email: $("user-email").value.trim(),
@@ -480,49 +624,69 @@
       email_notifications_enabled: $("user-email-enabled").checked,
       email_verified: $("user-email-verified").checked,
     };
+
+    if (!body.full_name || !body.email || !body.village_lgd_code) {
+      showMessage($("user-form-error"), "Full Name, Email Address, and Village are required.");
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = isEdit ? "Updating…" : "Saving…";
     try {
-      if (userId) {
-        const saved = await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
-          method: "PATCH",
-          body: JSON.stringify(body),
-        });
-        resetUserForm();
-        showMessage(
-          $("user-form-success"),
-          `Resident updated (${saved.village_name} — LGD ${saved.village_lgd_code}).`
-        );
-      } else {
-        const saved = await apiFetch("/api/admin/users", {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
-        resetUserForm();
-        showMessage(
-          $("user-form-success"),
-          `Resident added (${saved.village_name} — LGD ${saved.village_lgd_code}).`
-        );
-      }
+      const saved = isEdit
+        ? await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+            method: "PATCH",
+            body: JSON.stringify(body),
+          })
+        : await apiFetch("/api/admin/users", {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+      closeModal("resident-modal");
+      resetUserFormFields();
       await loadDashboard();
+      showMessage(
+        $("users-feedback"),
+        `Resident ${isEdit ? "updated" : "added"}: ${saved.full_name} (${saved.village_name} — LGD ${saved.village_lgd_code}).`
+      );
     } catch (error) {
       if (error.status === 401) {
         handleUnauthorized();
         return;
       }
       showMessage($("user-form-error"), error.message || "Could not save resident.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = $("user-id").value ? "Update Resident" : "Save Resident";
     }
   });
 
+  $("test-village").addEventListener("change", updateTestSubjectPreview);
+  $("test-stage").addEventListener("change", updateTestSubjectPreview);
+
   $("test-email-form").addEventListener("submit", async event => {
     event.preventDefault();
+    const submitBtn = $("test-email-submit");
+    if (submitBtn.disabled) return;
     showMessage($("test-email-error"), "");
     showMessage($("test-email-success"), "");
+
+    const recipientEmail = $("test-recipient-email").value.trim();
+    const villageCode = $("test-village").value;
+    if (!recipientEmail || !villageCode) {
+      showMessage($("test-email-error"), "Recipient email address and village are required.");
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending…";
     try {
       const result = await apiFetch("/api/admin/notifications/test-email", {
         method: "POST",
         body: JSON.stringify({
-          recipient_email: $("test-recipient-email").value.trim(),
+          recipient_email: recipientEmail,
           recipient_name: $("test-recipient-name").value.trim() || null,
-          village_lgd_code: $("test-village").value,
+          village_lgd_code: villageCode,
           stage: $("test-stage").value,
         }),
       });
@@ -530,12 +694,12 @@
       if (notif.status === "sent") {
         showMessage(
           $("test-email-success"),
-          `TEST EMAIL sent to ${notif.recipient_email} (${notif.provider_response || "SMTP"}).`
+          `[TEST EMAIL] Queued for ${notif.recipient_email}. Provider response: ${notif.provider_response || "SMTP accepted"}. Final delivery must be verified in Brevo Transactional Logs and the recipient inbox/spam.`
         );
       } else {
         showMessage(
           $("test-email-error"),
-          `Test email delivery failed (${notif.error_message || "provider error"}).`
+          `Test email failed (${notif.error_message || "provider error"}).`
         );
       }
       await loadDashboard();
@@ -545,29 +709,53 @@
         return;
       }
       showMessage($("test-email-error"), error.message || "Test email request failed.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Send Test Email";
     }
   });
 
   $("demo-scenario-form").addEventListener("submit", async event => {
     event.preventDefault();
+    const submitBtn = $("demo-submit");
+    if (submitBtn.disabled) return;
     showMessage($("demo-error"), "");
     showMessage($("demo-success"), "");
+
+    const villageCode = $("demo-village").value;
+    if (!villageCode) {
+      showMessage($("demo-error"), "Please select a village for the demonstration scenario.");
+      return;
+    }
+
+    const sendEmails = $("demo-send-emails").checked;
+    if (
+      sendEmails &&
+      !window.confirm(
+        "Send [DEMO SCENARIO] emails to verified residents in the selected village? These emails are clearly labelled as simulated demonstration alerts."
+      )
+    ) {
+      return;
+    }
+
     const demoLevel = $("demo-level").value || null;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Running…";
     try {
       const result = await apiFetch("/api/admin/notifications/demo-scenario", {
         method: "POST",
         body: JSON.stringify({
-          village_lgd_code: $("demo-village").value,
+          village_lgd_code: villageCode,
           demo_level: demoLevel,
           rainfall_scenario: $("demo-rainfall-scenario").value,
-          send_emails: $("demo-send-emails").checked,
+          send_emails: sendEmails,
           reset_demo_baseline: $("demo-reset-baseline").checked,
         }),
       });
       const stage = result.warning ? result.warning.stage.toUpperCase() : result.current_stage;
       showMessage(
         $("demo-success"),
-        `DEMO SCENARIO (${result.status}): stage=${stage} · eligible=${result.recipient_count ?? 0} · sent=${result.sent_count ?? 0} · failed=${result.failed_count ?? 0}`
+        `SIMULATED DEMO SCENARIO (${result.status}): stage=${stage} · eligible=${result.recipient_count ?? 0} · sent=${result.sent_count ?? 0} · failed=${result.failed_count ?? 0}`
       );
       await loadDashboard();
     } catch (error) {
@@ -576,6 +764,9 @@
         return;
       }
       showMessage($("demo-error"), error.message || "Demo scenario request failed.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Run Demo Scenario";
     }
   });
 
@@ -595,6 +786,12 @@
     });
   });
   $("filter-notification-status").addEventListener("change", () => {
+    loadNotifications().catch(err => {
+      if (err.status === 401) handleUnauthorized();
+    });
+  });
+  $("btn-notifications-view-all").addEventListener("click", () => {
+    state.notificationsLimit = state.notificationsLimit > 10 ? 10 : 500;
     loadNotifications().catch(err => {
       if (err.status === 401) handleUnauthorized();
     });
