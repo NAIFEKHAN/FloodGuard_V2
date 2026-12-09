@@ -275,7 +275,20 @@ def evaluate_village_warning(
         generated_at=now,
     )
     if persist_history and warning["status"] == "available":
-        sensor_store.record_warning_if_changed(warning)
+        recorded = sensor_store.record_warning_if_changed(warning)
+        if (
+            recorded
+            and mode == "current"
+            and not warning.get("is_test")
+            and not warning.get("scenario_is_simulated")
+        ):
+            from backend.app import notification_service
+
+            if (
+                notification_service.real_warning_emails_enabled()
+                and notification_service.verified_current_warning_source_configured()
+            ):
+                notification_service.dispatch_real_warning_notifications(warning)
     return warning
 
 
@@ -310,9 +323,23 @@ def evaluate_all_warnings(
         for code in sorted(supported)
     ]
     if persist_history:
+        from backend.app import notification_service
+
+        dispatch_enabled = (
+            mode == "current"
+            and notification_service.real_warning_emails_enabled()
+            and notification_service.verified_current_warning_source_configured()
+        )
         for warning in records:
             if warning["status"] == "available":
-                sensor_store.record_warning_if_changed(warning)
+                recorded = sensor_store.record_warning_if_changed(warning)
+                if (
+                    recorded
+                    and dispatch_enabled
+                    and not warning.get("is_test")
+                    and not warning.get("scenario_is_simulated")
+                ):
+                    notification_service.dispatch_real_warning_notifications(warning)
     counts = Counter(row["stage"] for row in records)
     return {
         "status": "available",

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FloodGuard Super Admin dashboard for resident management and warning email notifications.">
+  <title>FloodGuard | Super Admin Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <header class="admin-header">
+    <a class="admin-brand" href="/" aria-label="FloodGuard home">
+      <span class="admin-brand-mark" aria-hidden="true">FG</span>
+      <span><strong>FloodGuard</strong><small>Super Admin & Resident Alerts</small></span>
+    </a>
+    <div class="admin-header-actions">
+      <span class="admin-identity" id="admin-identity" hidden></span>
+      <a class="nav-link-btn" href="/">← FloodGuard Map</a>
+      <button class="btn-secondary" id="btn-logout" type="button" hidden>Log out</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <section class="login-shell" id="login-view">
+      <div class="panel login-card">
+        <p class="eyebrow">RESTRICTED ACCESS · SUPER_ADMIN ONLY</p>
+        <h1>Super Admin Sign In</h1>
+        <p class="muted-copy">Sign in with your provisioned Super Admin credentials. Admin registration is disabled on public endpoints.</p>
+        <form id="login-form" class="stack-form">
+          <label class="field">
+            <span>Email address</span>
+            <input id="login-email" type="email" autocomplete="username" required placeholder="admin@example.org">
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter password">
+          </label>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button class="btn-primary" id="login-submit" type="submit">Sign in</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="dashboard-shell" id="dashboard-view" hidden>
+      <div class="page-intro">
+        <div>
+          <p class="eyebrow">PROTOTYPE & EVALUATION SYSTEM · TWO-ROLE ACCESS (SUPER_ADMIN / USER)</p>
+          <h1>Resident & Alert Administration</h1>
+          <p class="muted-copy">Manage village residents, run clearly labelled demonstration scenarios, and audit warning email delivery. Not an official government warning system.</p>
+        </div>
+        <button class="btn-secondary" id="btn-refresh" type="button">Refresh data</button>
+      </div>
+
+      <section class="safety-banner" id="safety-banner" aria-live="polite">
+        <strong>Warning Data Safety Gate</strong>
+        <p id="safety-banner-text">Loading warning safety configuration…</p>
+      </section>
+
+      <section class="kpi-grid" aria-label="Overview metrics">
+        <article class="panel kpi-card">
+          <p class="eyebrow">REGISTERED RESIDENTS</p>
+          <p class="kpi-value" id="kpi-total-users">0</p>
+          <p class="kpi-meta" id="kpi-users-meta">0 active · 0 verified opt-in</p>
+        </article>
+        <article class="panel kpi-card">
+          <p class="eyebrow">COVERED VILLAGES</p>
+          <p class="kpi-value" id="kpi-total-villages">0</p>
+          <p class="kpi-meta" id="kpi-villages-meta">Across Nilgiris Village Master</p>
+        </article>
+        <article class="panel kpi-card">
+          <p class="eyebrow">CURRENT WARNING STAGES</p>
+          <div class="stage-summary" id="kpi-warning-stages">Loading…</div>
+          <p class="kpi-meta" id="kpi-warning-meta">Current-conditions mode</p>
+        </article>
+        <article class="panel kpi-card">
+          <p class="eyebrow">RECENT EMAIL ALERTS</p>
+          <p class="kpi-value" id="kpi-total-emails">0</p>
+          <p class="kpi-meta" id="kpi-emails-meta">0 sent · 0 failed · 0 test</p>
+        </article>
+      </section>
+
+      <div class="admin-grid">
+        <section class="panel users-panel" aria-labelledby="users-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">ROLE: USER</p>
+              <h2 id="users-heading">Registered Residents</h2>
+            </div>
+            <button class="btn-primary" id="btn-new-user" type="button">+ Add Resident</button>
+          </div>
+
+          <div class="filter-bar">
+            <input id="filter-search" type="search" placeholder="Search name, email, or village…" aria-label="Search residents">
+            <select id="filter-village" aria-label="Filter by village">
+              <option value="">All villages</option>
+            </select>
+            <select id="filter-status" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Resident</th>
+                  <th>Village</th>
+                  <th>Email Preferences</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody">
+                <tr><td colspan="6" class="empty-cell">Loading residents…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel form-panel" aria-labelledby="user-form-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">RESIDENT RECORD</p>
+              <h2 id="user-form-heading">Add Resident</h2>
+            </div>
+            <button class="btn-link" id="btn-cancel-edit" type="button" hidden>Cancel edit</button>
+          </div>
+          <form id="user-form" class="stack-form">
+            <input type="hidden" id="user-id">
+            <label class="field">
+              <span>Full name</span>
+              <input id="user-name" type="text" required maxlength="120" placeholder="Resident full name">
+            </label>
+            <label class="field">
+              <span>Email address</span>
+              <input id="user-email" type="email" required maxlength="254" placeholder="resident@example.org">
+            </label>
+            <label class="field">
+              <span>Phone number (optional)</span>
+              <input id="user-phone" type="tel" maxlength="32" placeholder="+91 98765 43210">
+            </label>
+            <label class="field">
+              <span>Village (canonical Nilgiris master)</span>
+              <select id="user-village" required>
+                <option value="">Select a village…</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Account status</span>
+              <select id="user-status">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </label>
+            <label class="checkbox-field">
+              <input id="user-email-enabled" type="checkbox" checked>
+              <span>Enable warning email notifications</span>
+            </label>
+            <label class="checkbox-field">
+              <input id="user-email-verified" type="checkbox">
+              <span>Email address verified (required for delivery)</span>
+            </label>
+            <p class="form-error" id="user-form-error" role="alert" hidden></p>
+            <p class="form-success" id="user-form-success" role="status" hidden></p>
+            <button class="btn-primary" id="user-form-submit" type="submit">Save Resident</button>
+          </form>
+        </section>
+
+        <section class="panel demo-panel" aria-labelledby="demo-scenario-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">SIMULATED / EVALUATION ONLY</p>
+              <h2 id="demo-scenario-heading">Demonstration Scenario Trigger (Low → Medium → High → Critical)</h2>
+            </div>
+            <span class="badge badge-yellow">PROTOTYPE DEMO ONLY</span>
+          </div>
+          <p class="muted-copy">Evaluate FloodGuard's supported warning progression (<code>green</code> Normal/Low → <code>yellow</code> Watch/Medium → <code>orange</code> Prepare/High → <code>red</code> Warning/Critical) using the 40-village model and warning engine. Demonstration emails are always tagged <code>[DEMO SCENARIO]</code> and never presented as real emergency alerts.</p>
+          <form id="demo-scenario-form" class="demo-form">
+            <label class="field">
+              <span>Village</span>
+              <select id="demo-village" required>
+                <option value="">Select village…</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Demo warning level</span>
+              <select id="demo-level">
+                <option value="">Use Rainfall Scenario output</option>
+                <option value="low">Low — green (Normal)</option>
+                <option value="medium">Medium — yellow (Watch)</option>
+                <option value="high">High — orange (Prepare)</option>
+                <option value="critical">Critical — red (Warning)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Rainfall Scenario preset</span>
+              <select id="demo-rainfall-scenario">
+                <option value="baseline">Baseline (1.0×)</option>
+                <option value="moderate">Moderate (0.75×)</option>
+                <option value="heavy" selected>Heavy (1.5×)</option>
+                <option value="extreme">Extreme (2.5×)</option>
+              </select>
+            </label>
+            <label class="checkbox-field">
+              <input id="demo-send-emails" type="checkbox">
+              <span>Send [DEMO SCENARIO] emails to verified village residents</span>
+            </label>
+            <label class="checkbox-field">
+              <input id="demo-reset-baseline" type="checkbox">
+              <span>Reset demo stage baseline</span>
+            </label>
+            <button class="btn-primary" id="demo-submit" type="submit">Run Demo Scenario</button>
+          </form>
+          <p class="form-error" id="demo-error" role="alert" hidden></p>
+          <p class="form-success" id="demo-success" role="status" hidden></p>
+        </section>
+
+        <section class="panel test-email-panel" aria-labelledby="test-email-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">DEVELOPMENT VERIFICATION</p>
+              <h2 id="test-email-heading">Send Test Warning Email</h2>
+            </div>
+            <span class="badge badge-test">TEST EMAIL</span>
+          </div>
+          <p class="muted-copy">Sends a clearly labelled <code>[TEST EMAIL]</code> notice using the configured email provider without using simulated rainfall for real resident alerts.</p>
+          <form id="test-email-form" class="inline-form">
+            <label class="field">
+              <span>Recipient email</span>
+              <input id="test-recipient-email" type="email" required placeholder="verifier@example.org">
+            </label>
+            <label class="field">
+              <span>Recipient name (optional)</span>
+              <input id="test-recipient-name" type="text" maxlength="120" placeholder="Verifier name">
+            </label>
+            <label class="field">
+              <span>Village</span>
+              <select id="test-village" required>
+                <option value="">Select village…</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Sample stage</span>
+              <select id="test-stage">
+                <option value="yellow">Watch (YELLOW)</option>
+                <option value="orange" selected>Prepare (ORANGE)</option>
+                <option value="red">Warning (RED)</option>
+              </select>
+            </label>
+            <button class="btn-secondary" id="test-email-submit" type="submit">Send Test Email</button>
+          </form>
+          <p class="form-error" id="test-email-error" role="alert" hidden></p>
+          <p class="form-success" id="test-email-success" role="status" hidden></p>
+        </section>
+
+        <section class="panel history-panel" aria-labelledby="notifications-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">AUDIT LOG</p>
+              <h2 id="notifications-heading">Notification History</h2>
+            </div>
+            <select id="filter-notification-status" aria-label="Filter notification status">
+              <option value="">All delivery states</option>
+              <option value="sent">Sent</option>
+              <option value="failed">Failed</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Village & Stage</th>
+                  <th>Recipient</th>
+                  <th>Status</th>
+                  <th>Provider Response / Error</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="notifications-tbody">
+                <tr><td colspan="6" class="empty-cell">No email notifications recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/js/admin.js"></script>
+</body>
+</html>

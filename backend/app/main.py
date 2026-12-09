@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from shapely.geometry import mapping
 
+from backend.app.admin_api import router as admin_router
 from backend.app.sensor_api import MAX_SENSOR_REQUEST_BYTES, router as sensor_router
 from backend.app.shelter_api import router as shelter_router
 from backend.app.warning_api import router as warning_router
@@ -39,6 +40,7 @@ app.mount("/data", StaticFiles(directory=DATA), name="data")
 app.include_router(sensor_router)
 app.include_router(warning_router)
 app.include_router(shelter_router)
+app.include_router(admin_router)
 
 
 @app.middleware("http")
@@ -108,6 +110,11 @@ def dashboard() -> FileResponse:
 @app.get("/soil-moisture", include_in_schema=False)
 def soil_moisture_dashboard() -> FileResponse:
     return FileResponse(FRONTEND / "soil-moisture.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_dashboard() -> FileResponse:
+    return FileResponse(FRONTEND / "admin.html")
 
 
 @app.get("/health")

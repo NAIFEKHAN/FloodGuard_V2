@@ -1,0 +1,18 @@
+[Unit]
+Description=FloodGuard_V2 FastAPI Prototype Service
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/FloodGuard_V2
+EnvironmentFile=/etc/floodguard/floodguard.env
+ExecStart=/home/ubuntu/FloodGuard_V2/.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
