@@ -160,13 +160,24 @@ def admin_login(
 
 @router.post("/auth/logout")
 def admin_logout(
+    request: Request,
     response: Response,
     authorization: str | None = Header(default=None, alias="Authorization"),
     cookie_token: str | None = Cookie(default=None, alias=ADMIN_SESSION_COOKIE),
 ) -> dict[str, Any]:
     token = _extract_token(authorization, cookie_token)
     revoked = admin_store.revoke_session(token) if token else False
-    response.delete_cookie(key=ADMIN_SESSION_COOKIE, path="/")
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    )
+    response.delete_cookie(
+        key=ADMIN_SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+    )
     return {"status": "logged_out", "revoked": revoked}
 
 

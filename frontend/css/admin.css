@@ -32,6 +32,16 @@ body {
 
 button, input, select { font: inherit; }
 
+[hidden] {
+  display: none !important;
+}
+
+.auth-checking-shell {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - 140px);
+}
+
 .admin-header {
   position: sticky;
   top: 0;

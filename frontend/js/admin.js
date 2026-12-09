@@ -325,6 +325,54 @@
     await Promise.all([loadUsers(), loadNotifications()]);
   }
 
+  function clearDashboardView() {
+    state.users = [];
+    state.notifications = [];
+    $("admin-identity").textContent = "";
+    $("kpi-total-users").textContent = "0";
+    $("kpi-users-meta").textContent = "0 active · 0 verified opt-in";
+    $("kpi-total-villages").textContent = "0";
+    $("kpi-villages-meta").textContent = "0 with active residents · 102 master villages";
+    $("kpi-warning-stages").textContent = "—";
+    $("kpi-total-emails").textContent = "0";
+    $("kpi-emails-meta").textContent = "0 sent · 0 failed · 0 demo/test";
+    $("safety-banner-text").textContent = "Authentication required.";
+    renderUsers([]);
+    renderNotifications([]);
+    resetUserForm();
+    showMessage($("users-table-error"), "");
+    showMessage($("notifications-table-error"), "");
+    showMessage($("test-email-error"), "");
+    showMessage($("test-email-success"), "");
+    showMessage($("demo-error"), "");
+    showMessage($("demo-success"), "");
+  }
+
+  function setAuthState(mode, loginMessage = "") {
+    const checking = mode === "checking";
+    const authenticated = mode === "authenticated";
+    $("auth-checking-view").hidden = !checking;
+    $("login-view").hidden = checking || authenticated;
+    $("dashboard-view").hidden = !authenticated;
+    $("btn-logout").hidden = !authenticated;
+    if (!authenticated) {
+      $("admin-identity").hidden = true;
+      if (mode === "unauthenticated") {
+        clearDashboardView();
+      }
+      showMessage($("login-error"), loginMessage);
+    } else {
+      showMessage($("login-error"), "");
+    }
+  }
+
+  function handleUnauthorized() {
+    setAuthState(
+      "unauthenticated",
+      "Your Super Admin session expired. Please sign in again."
+    );
+  }
+
   async function toggleUserStatus(user) {
     showMessage($("users-table-error"), "");
     const action = user.account_status === "active" ? "deactivate" : "activate";
@@ -335,7 +383,7 @@
       await loadDashboard();
     } catch (error) {
       if (error.status === 401) {
-        showAuthenticated(false);
+        handleUnauthorized();
         return;
       }
       showMessage($("users-table-error"), error.message || "Could not update resident status.");
@@ -353,7 +401,7 @@
       await loadDashboard();
     } catch (error) {
       if (error.status === 401) {
-        showAuthenticated(false);
+        handleUnauthorized();
         return;
       }
       showMessage($("users-table-error"), error.message || "Could not delete resident.");
@@ -369,24 +417,17 @@
       await loadDashboard();
     } catch (error) {
       if (error.status === 401) {
-        showAuthenticated(false);
+        handleUnauthorized();
         return;
       }
       showMessage($("notifications-table-error"), error.message || "Could not retry email.");
     }
   }
 
-  function showAuthenticated(authenticated) {
-    $("login-view").hidden = authenticated;
-    $("dashboard-view").hidden = !authenticated;
-    if (!authenticated) {
-      $("admin-identity").hidden = true;
-      $("btn-logout").hidden = true;
-    }
-  }
-
   $("login-form").addEventListener("submit", async event => {
     event.preventDefault();
+    const submitBtn = $("login-submit");
+    submitBtn.disabled = true;
     showMessage($("login-error"), "");
     try {
       await apiFetch("/api/admin/auth/login", {
@@ -397,21 +438,28 @@
         }),
       });
       $("login-password").value = "";
-      showAuthenticated(true);
+      setAuthState("authenticated");
       await loadDashboard();
     } catch (error) {
-      showMessage($("login-error"), error.message || "Sign in failed.");
+      setAuthState("unauthenticated", error.message || "Sign in failed.");
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 
   $("btn-logout").addEventListener("click", async () => {
-    await apiFetch("/api/admin/auth/logout", { method: "POST" });
-    showAuthenticated(false);
+    try {
+      await apiFetch("/api/admin/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local UI state even if the session already expired server-side.
+    } finally {
+      setAuthState("unauthenticated");
+    }
   });
 
   $("btn-refresh").addEventListener("click", () => {
     loadDashboard().catch(err => {
-      if (err.status === 401) showAuthenticated(false);
+      if (err.status === 401) handleUnauthorized();
     });
   });
 
@@ -457,7 +505,7 @@
       await loadDashboard();
     } catch (error) {
       if (error.status === 401) {
-        showAuthenticated(false);
+        handleUnauthorized();
         return;
       }
       showMessage($("user-form-error"), error.message || "Could not save resident.");
@@ -492,6 +540,10 @@
       }
       await loadDashboard();
     } catch (error) {
+      if (error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       showMessage($("test-email-error"), error.message || "Test email request failed.");
     }
   });
@@ -519,30 +571,43 @@
       );
       await loadDashboard();
     } catch (error) {
+      if (error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       showMessage($("demo-error"), error.message || "Demo scenario request failed.");
     }
   });
 
   $("filter-search").addEventListener("input", () => {
-    loadUsers().catch(() => {});
+    loadUsers().catch(err => {
+      if (err.status === 401) handleUnauthorized();
+    });
   });
   $("filter-village").addEventListener("change", () => {
-    loadUsers().catch(() => {});
+    loadUsers().catch(err => {
+      if (err.status === 401) handleUnauthorized();
+    });
   });
   $("filter-status").addEventListener("change", () => {
-    loadUsers().catch(() => {});
+    loadUsers().catch(err => {
+      if (err.status === 401) handleUnauthorized();
+    });
   });
   $("filter-notification-status").addEventListener("change", () => {
-    loadNotifications().catch(() => {});
+    loadNotifications().catch(err => {
+      if (err.status === 401) handleUnauthorized();
+    });
   });
 
   async function init() {
+    setAuthState("checking");
     try {
       await apiFetch("/api/admin/auth/me");
-      showAuthenticated(true);
+      setAuthState("authenticated");
       await loadDashboard();
     } catch {
-      showAuthenticated(false);
+      setAuthState("unauthenticated");
     }
   }
 

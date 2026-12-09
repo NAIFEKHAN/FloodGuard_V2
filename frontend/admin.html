@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=20261209-admin-auth-1">
 </head>
 <body>
   <header class="admin-header">
@@ -24,7 +24,11 @@
   </header>
 
   <main class="admin-main">
-    <section class="login-shell" id="login-view">
+    <section class="auth-checking-shell" id="auth-checking-view">
+      <p class="muted-copy">Verifying Super Admin session…</p>
+    </section>
+
+    <section class="login-shell" id="login-view" hidden>
       <div class="panel login-card">
         <p class="eyebrow">RESTRICTED ACCESS · SUPER_ADMIN ONLY</p>
         <h1>Super Admin Sign In</h1>
@@ -302,6 +306,6 @@
     </section>
   </main>
 
-  <script src="/assets/js/admin.js"></script>
+  <script src="/assets/js/admin.js?v=20261209-admin-auth-1"></script>
 </body>
 </html>

@@ -74,17 +74,29 @@ def test_super_admin_login_logout_expiration_and_unauthorized_rejection(
     assert me.status_code == 200
     assert me.json()["admin"]["email"] == ADMIN_EMAIL
 
-    # Admin dashboard HTML and assets load
+    # Admin dashboard HTML and assets load with proper hidden attribute enforcement
     page = admin_client.get("/admin")
     assert page.status_code == 200
     assert "FloodGuard | Super Admin Console" in page.text
-    assert admin_client.get("/assets/css/admin.css").status_code == 200
-    assert admin_client.get("/assets/js/admin.js").status_code == 200
+    assert 'id="login-view" hidden' in page.text
+    assert 'id="dashboard-view" hidden' in page.text
+    assert "admin.css?v=20261209-admin-auth-1" in page.text
+    assert "admin.js?v=20261209-admin-auth-1" in page.text
+
+    css_resp = admin_client.get("/assets/css/admin.css")
+    assert css_resp.status_code == 200
+    assert "[hidden]" in css_resp.text
+    assert "display: none !important;" in css_resp.text
+
+    js_resp = admin_client.get("/assets/js/admin.js")
+    assert js_resp.status_code == 200
+    assert "setAuthState" in js_resp.text
 
     # Logout revokes session
     logout = admin_client.post("/api/admin/auth/logout")
     assert logout.status_code == 200
     assert logout.json()["revoked"] is True
+    assert admin_client.get("/api/admin/auth/me").status_code == 401
     assert admin_client.get(
         "/api/admin/auth/me",
         headers={"Authorization": f"Bearer {token}"},
