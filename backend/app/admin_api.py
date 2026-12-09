@@ -8,7 +8,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.app import admin_store, notification_service
+from backend.app import admin_store, notification_service, sensor_api, sensor_store
 
 
 logger = logging.getLogger("floodguard.admin")
@@ -78,6 +78,16 @@ class DemoScenarioRequest(BaseModel):
     multiplier: float | None = Field(default=None, ge=0.1, le=5.0)
     send_emails: bool = False
     reset_demo_baseline: bool = False
+
+
+class SensorAssignmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sensor_name: str | None = Field(default=None, min_length=1, max_length=120)
+    village_lgd_code: str | None = Field(default=None, max_length=32)
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    is_test: bool | None = None
 
 
 def _extract_token(
@@ -532,3 +542,50 @@ def retry_notification(
         notification_id,
         warning=warning,
     )
+
+
+@router.get("/sensors")
+def admin_list_sensors(
+    _: dict[str, Any] = Depends(require_super_admin),
+) -> dict[str, Any]:
+    records = [sensor_api._with_village(sensor) for sensor in sensor_store.list_sensors()]
+    return {"record_count": len(records), "records": records}
+
+
+@router.patch("/sensors/{sensor_id}")
+def admin_assign_sensor(
+    sensor_id: str,
+    payload: SensorAssignmentRequest,
+    _: dict[str, Any] = Depends(require_super_admin),
+) -> dict[str, Any]:
+    fields = payload.model_fields_set
+    resolved_village: str | None = None
+    village_set = "village_lgd_code" in fields
+    if village_set and payload.village_lgd_code is not None:
+        cleaned_code = payload.village_lgd_code.strip()
+        if cleaned_code:
+            try:
+                village = admin_store.resolve_village(cleaned_code)
+            except admin_store.InvalidVillageError as error:
+                raise HTTPException(status_code=404, detail=str(error)) from error
+            resolved_village = str(village["village_lgd_code"])
+        else:
+            resolved_village = None
+
+    try:
+        updated = sensor_store.update_sensor_assignment(
+            sensor_id,
+            sensor_name=payload.sensor_name if "sensor_name" in fields else None,
+            village_lgd_code=resolved_village,
+            village_lgd_code_set=village_set,
+            latitude=payload.latitude if "latitude" in fields else None,
+            latitude_set="latitude" in fields,
+            longitude=payload.longitude if "longitude" in fields else None,
+            longitude_set="longitude" in fields,
+            is_test=payload.is_test if "is_test" in fields else None,
+        )
+    except sensor_store.SensorNotFoundError as error:
+        raise HTTPException(status_code=404, detail="Sensor ID was not found.") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return sensor_api._with_village(updated)

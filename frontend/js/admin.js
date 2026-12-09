@@ -14,6 +14,7 @@
     villages: [],
     users: [],
     notifications: [],
+    sensors: [],
     notificationsLimit: 10,
     activeModalId: null,
   };
@@ -87,11 +88,15 @@
   }
 
   function populateVillageSelects(villages) {
-    const targets = [$("filter-village"), $("user-village"), $("test-village"), $("demo-village")];
+    const targets = [$("filter-village"), $("user-village"), $("test-village"), $("demo-village"), $("sensor-assign-village")];
     for (const select of targets) {
       if (!select) continue;
       const current = select.value;
-      const firstLabel = select.id === "filter-village" ? "All villages" : "Select a village…";
+      const firstLabel = select.id === "filter-village"
+        ? "All villages"
+        : select.id === "sensor-assign-village"
+          ? "Unassigned (TEST / BENCH only)"
+          : "Select a village…";
       select.replaceChildren();
       const blank = document.createElement("option");
       blank.value = "";
@@ -419,6 +424,108 @@
     renderNotifications(state.notifications);
   }
 
+  async function loadSensors() {
+    const data = await apiFetch("/api/admin/sensors");
+    state.sensors = data.records || [];
+    renderSensors(state.sensors);
+  }
+
+  function renderSensors(records) {
+    const tbody = $("sensors-tbody");
+    if (!tbody) return;
+    tbody.replaceChildren();
+    $("sensors-count-pill").textContent = `${records.length} ${records.length === 1 ? "sensor" : "sensors"}`;
+    if (!records.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      cell.className = "empty-cell";
+      cell.textContent = "No ESP32 sensors registered yet.";
+      row.append(cell);
+      tbody.append(row);
+      return;
+    }
+    for (const sensor of records) {
+      const tr = document.createElement("tr");
+
+      const tdId = document.createElement("td");
+      const idStrong = document.createElement("strong");
+      idStrong.className = "mono";
+      idStrong.textContent = sensor.sensor_id;
+      const nameMeta = document.createElement("span");
+      nameMeta.className = "sub-meta";
+      nameMeta.textContent = sensor.sensor_name;
+      tdId.append(idStrong, nameMeta);
+
+      const tdClass = document.createElement("td");
+      const classBadge = document.createElement("span");
+      classBadge.className = `badge ${sensor.is_test ? "badge-test" : "badge-active"}`;
+      classBadge.textContent = sensor.record_class || (sensor.is_test ? "TEST / BENCH" : "PRODUCTION");
+      tdClass.append(classBadge);
+
+      const tdVillage = document.createElement("td");
+      if (sensor.village_lgd_code) {
+        const vName = document.createElement("span");
+        vName.className = "village-cell-name";
+        vName.textContent = sensor.village?.village_name_en || sensor.village_lgd_code;
+        const vCode = document.createElement("span");
+        vCode.className = "sub-meta mono";
+        vCode.textContent = `LGD ${sensor.village_lgd_code}`;
+        tdVillage.append(vName, vCode);
+      } else {
+        const un = document.createElement("span");
+        un.className = "sub-meta";
+        un.textContent = "Unassigned";
+        tdVillage.append(un);
+      }
+
+      const tdReading = document.createElement("td");
+      const latest = sensor.latest || null;
+      if (latest) {
+        const m = document.createElement("strong");
+        m.className = "mono";
+        m.textContent = `${Number(latest.soil_moisture_percent).toFixed(1)}%`;
+        const adc = document.createElement("span");
+        adc.className = "sub-meta mono";
+        adc.textContent = latest.raw_value != null ? `Raw ADC ${latest.raw_value}` : formatDate(latest.received_at);
+        tdReading.append(m, adc);
+      } else {
+        tdReading.className = "sub-meta";
+        tdReading.textContent = "No reading";
+      }
+
+      const tdStatus = document.createElement("td");
+      const stBadge = document.createElement("span");
+      const st = String(sensor.status || "no_data").toLowerCase();
+      stBadge.className = `badge ${st === "online" ? "badge-active" : st === "stale" ? "badge-yellow" : "badge-inactive"}`;
+      stBadge.textContent = st.replace("_", " ").toUpperCase();
+      tdStatus.append(stBadge);
+
+      const tdActions = document.createElement("td");
+      const assignBtn = document.createElement("button");
+      assignBtn.type = "button";
+      assignBtn.className = "btn-xs";
+      assignBtn.textContent = "Assign Village";
+      assignBtn.addEventListener("click", () => openSensorAssignModal(sensor));
+      tdActions.append(assignBtn);
+
+      tr.append(tdId, tdClass, tdVillage, tdReading, tdStatus, tdActions);
+      tbody.append(tr);
+    }
+  }
+
+  function openSensorAssignModal(sensor) {
+    $("sensor-assign-id").value = sensor.sensor_id;
+    $("sensor-assign-display-id").value = sensor.sensor_id;
+    $("sensor-assign-name").value = sensor.sensor_name || sensor.sensor_id;
+    $("sensor-assign-village").value = sensor.village_lgd_code || "";
+    $("sensor-assign-lat").value = sensor.latitude ?? "";
+    $("sensor-assign-lng").value = sensor.longitude ?? "";
+    $("sensor-assign-is-test").checked = Boolean(sensor.is_test);
+    showMessage($("sensor-assign-error"), "");
+    openModal("sensor-assign-modal", $("sensor-assign-village"));
+  }
+
   async function loadDashboard() {
     if (!state.villages.length) {
       const villageResp = await apiFetch("/api/villages?limit=102");
@@ -429,13 +536,14 @@
     }
     const overview = await apiFetch("/api/admin/overview");
     renderOverview(overview);
-    await Promise.all([loadUsers(), loadNotifications()]);
+    await Promise.all([loadUsers(), loadNotifications(), loadSensors()]);
   }
 
   function clearDashboardView() {
     closeAllModals();
     state.users = [];
     state.notifications = [];
+    state.sensors = [];
     state.notificationsLimit = 10;
     $("kpi-total-users").textContent = "0";
     $("kpi-users-meta").textContent = "0 villages covered · 102 master";
@@ -446,6 +554,7 @@
     $("kpi-warning-stages").textContent = "—";
     renderUsers([]);
     renderNotifications([]);
+    renderSensors([]);
     resetUserFormFields();
     showMessage($("users-feedback"), "");
     showMessage($("users-table-error"), "");
@@ -785,6 +894,55 @@
     loadNotifications().catch(err => {
       if (err.status === 401) handleUnauthorized();
     });
+  });
+
+  $("sensor-assign-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    showMessage($("sensor-assign-error"), "");
+    showMessage($("sensors-feedback"), "");
+    const sensorId = $("sensor-assign-id").value;
+    const submitBtn = $("sensor-assign-submit");
+    const latRaw = $("sensor-assign-lat").value.trim();
+    const lngRaw = $("sensor-assign-lng").value.trim();
+    const villageCode = $("sensor-assign-village").value || null;
+    const isTest = $("sensor-assign-is-test").checked;
+
+    if (!isTest && !villageCode) {
+      showMessage($("sensor-assign-error"), "Production sensors require a village assignment.");
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Saving…";
+    try {
+      const saved = await apiFetch(`/api/admin/sensors/${encodeURIComponent(sensorId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          sensor_name: $("sensor-assign-name").value.trim(),
+          village_lgd_code: villageCode,
+          latitude: latRaw ? Number(latRaw) : null,
+          longitude: lngRaw ? Number(lngRaw) : null,
+          is_test: isTest,
+        }),
+      });
+      closeModal("sensor-assign-modal");
+      await loadSensors();
+      showMessage(
+        $("sensors-feedback"),
+        saved.village_lgd_code
+          ? `Sensor ${saved.sensor_id} assigned to ${saved.village?.village_name_en || saved.village_lgd_code} (${saved.record_class}).`
+          : `Sensor ${saved.sensor_id} updated as Unassigned (${saved.record_class}).`
+      );
+    } catch (error) {
+      if (error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      showMessage($("sensor-assign-error"), error.message || "Could not update sensor assignment.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Save Assignment";
+    }
   });
 
   async function init() {

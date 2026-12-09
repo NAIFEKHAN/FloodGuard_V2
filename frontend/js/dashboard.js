@@ -233,8 +233,17 @@
   let shelterMarkersMap = new Map();
   let selectedVillageLgd = null;
   let currentTierFilter = "all";
+  let currentStageFilter = "all";
   let currentSearchTerm = "";
-  let currentRankingSort = "score-desc";
+  let currentRankingSort = "stage-desc";
+  const STAGE_PRIORITY = { red: 4, orange: 3, yellow: 2, green: 1, unavailable: 0 };
+  const STAGE_GROUP_TITLES = {
+    red: "RED — Critical",
+    orange: "ORANGE — Prepare",
+    yellow: "YELLOW — Watch",
+    green: "GREEN — Normal",
+    unavailable: "Stage Unavailable"
+  };
   let sliderDebounceTimer = null;
   let activeHighlightedPolygon = null;
   let villageContextRequestId = 0;
@@ -276,6 +285,8 @@
   function renderBenchSensor(records, unavailable = false) {
     const statusElement = $("bench-sensor-status");
     const moistureElement = $("bench-soil-moisture");
+    const rawAdcElement = $("bench-raw-adc");
+    const usbElement = $("bench-usb-state");
     const lastReadingElement = $("bench-last-reading");
     const navStateElement = $("nav-soil-sensor-state");
     if (!statusElement || !moistureElement || !lastReadingElement) return;
@@ -283,7 +294,9 @@
     if (unavailable) {
       statusElement.textContent = "UNAVAILABLE";
       statusElement.className = "bench-sensor-status bench-sensor-offline";
-      moistureElement.textContent = "Unavailable";
+      moistureElement.textContent = "Not Available";
+      if (rawAdcElement) rawAdcElement.textContent = "Not Available";
+      if (usbElement) usbElement.textContent = "Check laptop bridge";
       lastReadingElement.textContent = "Sensor inventory unavailable";
       if (navStateElement) navStateElement.textContent = "Data unavailable";
       return;
@@ -298,6 +311,8 @@
       statusElement.textContent = "NOT REGISTERED";
       statusElement.className = "bench-sensor-status bench-sensor-no-data";
       moistureElement.textContent = "—";
+      if (rawAdcElement) rawAdcElement.textContent = "—";
+      if (usbElement) usbElement.textContent = "Laptop bridge";
       lastReadingElement.textContent = "No reading received";
       if (navStateElement) navStateElement.textContent = "NO DATA";
       return;
@@ -305,24 +320,36 @@
 
     const latest = sensor.latest || null;
     const moisture = sensor.soil_moisture_percent ?? latest?.soil_moisture_percent;
+    const validMoisture = typeof moisture === "number" && Number.isFinite(moisture);
     const status = ["online", "stale", "offline"].includes(sensor.status)
       ? sensor.status
       : "no-data";
-    statusElement.textContent = status === "no-data" ? "NO DATA" : status.toUpperCase();
+    const isLive = status === "online" && validMoisture;
+    statusElement.textContent = isLive
+      ? "LIVE"
+      : status === "no-data"
+        ? "NO DATA"
+        : status.toUpperCase();
     statusElement.className = `bench-sensor-status bench-sensor-${status}`;
-    moistureElement.textContent = typeof moisture === "number" && Number.isFinite(moisture)
+    moistureElement.textContent = validMoisture
       ? `${fmt(moisture, 1)}%`
       : "—";
+    if (rawAdcElement) {
+      rawAdcElement.textContent = latest?.raw_value !== null && latest?.raw_value !== undefined
+        ? String(latest.raw_value)
+        : "Not Available";
+    }
+    if (usbElement) {
+      usbElement.textContent = isLive ? "Active (to EC2)" : "Laptop bridge";
+    }
     lastReadingElement.textContent = latest
       ? formatElapsed(sensor.age_seconds)
       : "No reading received";
     if (navStateElement) {
-      const hasCurrentReading = status === "online" &&
-        typeof moisture === "number" && Number.isFinite(moisture);
-      const alertState = hasCurrentReading
-        ? moisture >= 80 ? "HIGH" : "ONLINE"
+      const alertState = isLive
+        ? moisture >= 80 ? "HIGH" : moisture >= 60 ? "ELEVATED" : "LIVE"
         : status === "no-data" ? "NO DATA" : status.toUpperCase();
-      navStateElement.textContent = hasCurrentReading
+      navStateElement.textContent = isLive
         ? `${alertState} · ${fmt(moisture, 1)}%`
         : alertState;
     }
@@ -495,6 +522,27 @@
       return;
     }
     const counts = warningSummary.stage_counts || {};
+    const totalSupported = Number(warningSummary.coverage?.supported_village_count || scenarioRecords.length || 0);
+    const greenCount = Number(counts.green || 0);
+    const yellowCount = Number(counts.yellow || 0);
+    const higherCount = Number(counts.orange || 0) + Number(counts.red || 0);
+
+    const kpiTotal = $("kpi-overview-total");
+    const kpiGreen = $("kpi-overview-green");
+    const kpiYellow = $("kpi-overview-yellow");
+    const kpiHigher = $("kpi-overview-higher");
+    const sourceBadge = $("overview-data-source-badge");
+    if (kpiTotal) kpiTotal.textContent = String(totalSupported);
+    if (kpiGreen) kpiGreen.textContent = String(greenCount);
+    if (kpiYellow) kpiYellow.textContent = String(yellowCount);
+    if (kpiHigher) kpiHigher.textContent = String(higherCount);
+    if (sourceBadge) {
+      const factor = Number(activeScenarioMeta?.rainfall_factor ?? 1);
+      sourceBadge.textContent = Math.abs(factor - 1) > 0.01
+        ? `Simulated Scenario (${fmt(factor, 2)}×) · Model output`
+        : "Model susceptibility · Baseline scenario";
+    }
+
     const stage = ["red", "orange", "yellow"].find(key => Number(counts[key] || 0) > 0) || "green";
     const stageInfo = warningSummary.stages?.[stage] || { label: "Normal" };
     const count = Number(counts[stage] || 0);
@@ -1188,12 +1236,16 @@
     boundaryLayer = L.layerGroup();
     if ($("toggle-boundaries")?.checked) boundaryLayer.addTo(map);
     centroidLayer = L.layerGroup().addTo(map);
-    eventLayer = L.layerGroup().addTo(map);
+    eventLayer = typeof L.markerClusterGroup === "function"
+      ? L.markerClusterGroup({ maxClusterRadius: 44, disableClusteringAtZoom: 13 }).addTo(map)
+      : L.layerGroup().addTo(map);
     shelterLayer = L.layerGroup().addTo(map);
     routeLayer = L.layerGroup().addTo(map);
     originMarkerLayer = L.layerGroup().addTo(map);
     weatherLayer = L.layerGroup().addTo(map);
-    sensorLayer = L.layerGroup();
+    sensorLayer = typeof L.markerClusterGroup === "function"
+      ? L.markerClusterGroup({ maxClusterRadius: 40, disableClusteringAtZoom: 13 })
+      : L.layerGroup();
     if ($("toggle-sensors")?.checked) sensorLayer.addTo(map);
     flowAccumulationLayer = L.layerGroup();
     drainageNetworkLayer = L.layerGroup();
@@ -2461,6 +2513,37 @@
     const drainageNetwork = hydrology.drainage_network;
     const soil = context.soil_moisture || {};
     const soilSensors = context.sensor?.data || [];
+    const primarySensor = soilSensors[0] || null;
+    const sensorBadge = $("detail-sensor-badge");
+    const sensorIdEl = $("detail-sensor-id");
+    const sensorMoistureEl = $("detail-sensor-moisture");
+    const sensorAdcEl = $("detail-sensor-adc");
+    const sensorUpdatedEl = $("detail-sensor-updated");
+    if (sensorBadge && sensorIdEl && sensorMoistureEl && sensorAdcEl && sensorUpdatedEl) {
+      if (primarySensor) {
+        const latestReading = primarySensor.latest || null;
+        const st = String(primarySensor.status || "no_data").toLowerCase();
+        sensorBadge.textContent = st === "online" ? "LIVE" : st.replace("_", " ").toUpperCase();
+        sensorBadge.className = `v-weather-status ${st === "online" ? "sensor-badge-live" : "sensor-badge-muted"}`;
+        sensorIdEl.textContent = primarySensor.sensor_id || "Not Available";
+        sensorMoistureEl.textContent = latestReading && latestReading.soil_moisture_percent !== null
+          ? `${fmt(latestReading.soil_moisture_percent, 1)}%`
+          : "Not Available";
+        sensorAdcEl.textContent = latestReading && latestReading.raw_value !== null && latestReading.raw_value !== undefined
+          ? String(latestReading.raw_value)
+          : "Not Available";
+        sensorUpdatedEl.textContent = latestReading?.received_at
+          ? `${formatElapsed(primarySensor.age_seconds)} (${String(latestReading.received_at).slice(0, 19).replace("T", " ")} UTC)`
+          : "Not Available";
+      } else {
+        sensorBadge.textContent = "Not Available";
+        sensorBadge.className = "v-weather-status sensor-badge-muted";
+        sensorIdEl.textContent = "Not Available (no sensor assigned)";
+        sensorMoistureEl.textContent = "Not Available";
+        sensorAdcEl.textContent = "Not Available";
+        sensorUpdatedEl.textContent = "Not Available";
+      }
+    }
     const largestCatchment = flowAccumulation
       ? `${fmt(flowAccumulation.maximum_contributing_area_km2, 2)} km² · ${fmt(flowAccumulation.maximum_upstream_cells, 0)} upstream cells`
       : "Unavailable for this village";
@@ -2924,6 +3007,14 @@
       });
     }
 
+    // Filter by warning stage
+    if (currentStageFilter !== "all") {
+      filtered = filtered.filter(row => {
+        const stage = getVillageWarningState(row).stage;
+        return stage === currentStageFilter;
+      });
+    }
+
     // Case-insensitive Search by Name, Partial Name, Taluk, LGD code
     if (currentSearchTerm.trim()) {
       const q = currentSearchTerm.toLowerCase().trim();
@@ -2934,7 +3025,18 @@
       );
     }
 
-    filtered = sortVillageRecords(filtered, currentRankingSort);
+    if (currentRankingSort === "stage-desc") {
+      filtered = sortVillageRecords(filtered, "score-desc").sort((a, b) => {
+        const sa = STAGE_PRIORITY[getVillageWarningState(a).stage] || 0;
+        const sb = STAGE_PRIORITY[getVillageWarningState(b).stage] || 0;
+        if (sb !== sa) return sb - sa;
+        const va = Number(a.scenario_susceptibility_0_100 ?? a.ml_susceptibility_0_100 ?? 0);
+        const vb = Number(b.scenario_susceptibility_0_100 ?? b.ml_susceptibility_0_100 ?? 0);
+        return vb - va;
+      });
+    } else {
+      filtered = sortVillageRecords(filtered, currentRankingSort);
+    }
     if (rankingCount) rankingCount.textContent = String(filtered.length);
 
     if (!filtered.length) {
@@ -2947,15 +3049,20 @@
       return;
     }
 
-    listEl.innerHTML = filtered.map((row) => {
+    let lastStageHeader = null;
+    listEl.innerHTML = filtered.map((row, index) => {
       const score = Number(row.scenario_susceptibility_0_100 ?? row.ml_susceptibility_0_100);
       const tier = getTierInfo(score);
       const delta = formatDelta(row.susceptibility_delta);
       const warnState = getVillageWarningState(row);
       const isActive = String(row.village_lgd_code) === String(selectedVillageLgd) ? "active" : "";
-      
-      // Rank in full scenario dataset
-      const rank = filtered.findIndex(r => String(r.village_lgd_code) === String(row.village_lgd_code)) + 1;
+      const rank = index + 1;
+
+      let groupHeaderHtml = "";
+      if (currentRankingSort === "stage-desc" && warnState.stage !== lastStageHeader) {
+        lastStageHeader = warnState.stage;
+        groupHeaderHtml = `<div class="stage-group-header stage-group-${escapeHtml(warnState.stage)}">${escapeHtml(STAGE_GROUP_TITLES[warnState.stage] || warnState.stage.toUpperCase())}</div>`;
+      }
 
       const statusChip = warnState.warning?.status === "available"
         ? `<span class="tier-chip warning-stage-chip warning-${escapeHtml(warnState.stage)}" title="Decision-support warning stage">${escapeHtml(warnState.stage.toUpperCase())} · ${escapeHtml(String(warnState.warning.label).toUpperCase())}</span>`
@@ -2963,7 +3070,7 @@
           ? `<span class="tier-chip warning-stage-chip warning-unavailable" title="Warning stage unavailable">STAGE UNAVAILABLE</span>`
         : `<span class="tier-chip ${tier.className}">${tier.label}</span>`;
 
-      return `
+      return `${groupHeaderHtml}
         <div class="village-rank-item ${isActive} ${warnState.isWarning ? 'has-warning' : ''} warning-${escapeHtml(warnState.stage)}" data-lgd="${escapeHtml(row.village_lgd_code)}" role="option" tabindex="0" title="${escapeHtml(row.village_name_en)} (${escapeHtml(row.taluk_name_en)}) - ${warnState.statusText}">
           <span class="item-rank">#${rank}</span>
           <div class="item-main">
@@ -3357,6 +3464,16 @@
           renderRankingList();
           searchInput.focus();
         }
+      };
+    }
+
+    const stageFilter = $("ranking-stage-filter");
+    if (stageFilter) {
+      stageFilter.value = currentStageFilter;
+      stageFilter.onchange = event => {
+        currentStageFilter = event.target.value;
+        setRankingPanelExpanded(true);
+        renderRankingList();
       };
     }
 

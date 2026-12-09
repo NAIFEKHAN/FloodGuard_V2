@@ -7443,3 +7443,162 @@ textarea {
     top: calc(var(--navbar-height) + 305px);
   }
 }
+
+/* GIS Dashboard Redesign — 4-KPI Risk Overview, Stage Ranking Groups, & Sensor Card */
+.risk-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.risk-kpi-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  text-align: center;
+}
+
+.risk-kpi-box.kpi-green { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.risk-kpi-box.kpi-yellow { background: #fefce8; border-color: #fde68a; color: #92400e; }
+.risk-kpi-box.kpi-higher { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+.risk-kpi-val {
+  font-size: 15px;
+  font-weight: 800;
+  font-family: "JetBrains Mono", monospace;
+  line-height: 1.1;
+}
+
+.risk-kpi-label {
+  font-size: 9px;
+  font-weight: 700;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.overview-source-row {
+  margin-bottom: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.bench-monitor-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: #166534;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.bench-monitor-link:hover { text-decoration: underline; }
+
+.ranking-controls-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stage-group-header {
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+}
+.stage-group-red { background: #FEE2E2; color: #7F1D1D; border-color: #FECACA; }
+.stage-group-orange { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+.stage-group-yellow { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.stage-group-green { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+
+.detail-sensor-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.detail-sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 8px 0 0;
+}
+
+.detail-sensor-grid > div dt {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.detail-sensor-grid > div dd {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.sensor-badge-live {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+.sensor-badge-muted {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+
+@media (max-width: 768px) {
+  .risk-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gmap-village-panel.is-expanded {
+    z-index: 1080 !important;
+  }
+}
+
+.gmap-navbar {
+  z-index: 1400 !important;
+}
+
+.nav-tools-content {
+  z-index: 1500;
+}
+
+.scenario-card-header {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.scenario-header-left {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.scenario-header-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.scenario-close-btn {
+  flex-shrink: 0;
+}

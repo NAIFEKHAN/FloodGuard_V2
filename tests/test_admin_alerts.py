@@ -80,8 +80,8 @@ def test_super_admin_login_logout_expiration_and_unauthorized_rejection(
     assert "FloodGuard | Super Admin Console" in page.text
     assert 'id="login-view" hidden' in page.text
     assert 'id="dashboard-view" hidden' in page.text
-    assert "admin.css?v=20261209-admin-ui-3" in page.text
-    assert "admin.js?v=20261209-admin-ui-3" in page.text
+    assert "admin.css?v=20261209-admin-ui-4" in page.text
+    assert "admin.js?v=20261209-admin-ui-4" in page.text
     assert "admin-brand-mark" not in page.text
     assert "admin-identity" not in page.text
     assert "safety-banner" not in page.text

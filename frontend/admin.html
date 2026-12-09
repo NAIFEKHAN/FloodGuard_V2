@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=20261209-admin-ui-3">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=20261209-admin-ui-4">
 </head>
 <body>
   <header class="admin-header">
@@ -158,6 +158,37 @@
             </thead>
             <tbody id="notifications-tbody">
               <tr><td colspan="5" class="empty-cell">No email notifications recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel sensors-panel" aria-labelledby="sensors-heading">
+        <div class="panel-heading">
+          <div class="heading-inline">
+            <h2 id="sensors-heading">ESP32 Sensors &amp; Village Assignment</h2>
+            <span class="count-pill" id="sensors-count-pill">0 sensors</span>
+          </div>
+          <a class="btn-secondary btn-sm" href="/soil-moisture">Open Soil Monitor</a>
+        </div>
+
+        <p class="form-success" id="sensors-feedback" role="status" hidden></p>
+        <p class="form-error" id="sensors-table-error" role="alert" hidden></p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Sensor ID</th>
+                <th>Class</th>
+                <th>Assigned Village</th>
+                <th>Latest Reading</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sensors-tbody">
+              <tr><td colspan="6" class="empty-cell">Loading sensors…</td></tr>
             </tbody>
           </table>
         </div>
@@ -337,6 +368,60 @@
     </div>
   </div>
 
-  <script src="/assets/js/admin.js?v=20261209-admin-ui-3"></script>
+  <!-- Sensor Village Assignment Modal -->
+  <div class="modal-backdrop" id="sensor-assign-modal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sensor-assign-heading">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">HARDWARE CONFIGURATION · SUPER_ADMIN</p>
+          <h2 id="sensor-assign-heading">Assign Sensor Village</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="sensor-assign-modal" aria-label="Close Sensor Assignment dialog">&times;</button>
+      </div>
+      <form id="sensor-assign-form" class="stack-form">
+        <input type="hidden" id="sensor-assign-id">
+        <div class="modal-form-grid">
+          <label class="field">
+            <span>Sensor ID</span>
+            <input id="sensor-assign-display-id" type="text" readonly>
+          </label>
+          <label class="field">
+            <span>Sensor Name</span>
+            <input id="sensor-assign-name" type="text" required maxlength="120">
+          </label>
+        </div>
+        <label class="field">
+          <span>Assigned Village</span>
+          <select id="sensor-assign-village">
+            <option value="">Unassigned (TEST / BENCH only)</option>
+          </select>
+        </label>
+        <div class="modal-form-grid">
+          <label class="field">
+            <span>Latitude (optional)</span>
+            <input id="sensor-assign-lat" type="number" step="0.00001" min="-90" max="90" placeholder="e.g. 11.48700">
+          </label>
+          <label class="field">
+            <span>Longitude (optional)</span>
+            <input id="sensor-assign-lng" type="number" step="0.00001" min="-180" max="180" placeholder="e.g. 76.91200">
+          </label>
+        </div>
+        <div class="modal-checkboxes">
+          <label class="checkbox-field">
+            <input id="sensor-assign-is-test" type="checkbox" checked>
+            <span>Keep marked as TEST / BENCH (uncheck only for field-deployed Nilgiris sensors)</span>
+          </label>
+        </div>
+        <p class="form-note">Unassigned TEST / BENCH sensors like FG-BENCH-001 remain isolated and do not affect village-level warnings.</p>
+        <p class="form-error" id="sensor-assign-error" role="alert" hidden></p>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="btn-cancel-sensor-modal" type="button" data-close-modal="sensor-assign-modal">Cancel</button>
+          <button class="btn-primary" id="sensor-assign-submit" type="submit">Save Assignment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/assets/js/admin.js?v=20261209-admin-ui-4"></script>
 </body>
 </html>

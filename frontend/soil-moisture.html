@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/soil-moisture.css">
+  <link rel="stylesheet" href="/assets/css/soil-moisture.css?v=20261209-soil-2">
 </head>
 <body>
   <header class="soil-header">
@@ -28,11 +28,30 @@
   <main class="soil-main">
     <section class="page-intro">
       <div>
-        <p class="eyebrow">ENVIRONMENTAL SENSOR · OBSERVED DATA</p>
+        <p class="eyebrow">ESP32 ENVIRONMENTAL SENSOR · OBSERVED TELEMETRY</p>
         <h1>Soil moisture</h1>
-        <p class="page-subtitle">Observed sensor readings and sensor-level conditions.</p>
+        <p class="page-subtitle">Real-time connectivity, data freshness, and sensor-level threshold classification.</p>
       </div>
-      <p class="refresh-indicator"><span class="refresh-dot" aria-hidden="true"></span>Auto-refresh every 5 seconds</p>
+      <p class="refresh-indicator"><span class="refresh-dot" id="refresh-dot" aria-hidden="true"></span>Auto-refresh every 5 seconds</p>
+    </section>
+
+    <!-- Explicit 3-Layer Connectivity Pipeline Status -->
+    <section class="connectivity-grid" aria-label="Sensor connectivity stages">
+      <article class="conn-card" id="conn-card-usb">
+        <span class="conn-step">1. ESP32 ↔ LAPTOP USB</span>
+        <strong class="conn-value" id="conn-usb-status">Checking via laptop bridge</strong>
+        <small class="conn-sub" id="conn-usb-note">Run tools/esp32_serial_bridge.py locally on Windows</small>
+      </article>
+      <article class="conn-card" id="conn-card-probe">
+        <span class="conn-step">2. SOIL PROBE → ESP32 SIGNAL</span>
+        <strong class="conn-value" id="conn-probe-status">Awaiting signal</strong>
+        <small class="conn-sub" id="conn-probe-note">Raw ADC &amp; 0–100% range verification</small>
+      </article>
+      <article class="conn-card" id="conn-card-ec2">
+        <span class="conn-step">3. EC2 BACKEND RECEIPT</span>
+        <strong class="conn-value" id="conn-ec2-status">Checking…</strong>
+        <small class="conn-sub" id="conn-ec2-note">Online ≤10 min · Stale ≤30 min</small>
+      </article>
     </section>
 
     <section class="alert-banner alert-unavailable" id="alert-banner" aria-live="polite" aria-atomic="true">
@@ -73,7 +92,7 @@
       <section class="panel details-panel" aria-labelledby="details-title">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">DEVICE & PROVENANCE</p>
+            <p class="eyebrow">DEVICE &amp; PROVENANCE</p>
             <h2 id="details-title">Sensor details</h2>
           </div>
           <span class="sensor-class" id="sensor-class">—</span>
@@ -84,10 +103,10 @@
           <div><dt>Raw ADC</dt><dd id="detail-raw-value">—</dd></div>
           <div><dt>Village</dt><dd id="detail-village">Not assigned</dd></div>
           <div><dt>Coordinates</dt><dd id="detail-coordinates">Not assigned</dd></div>
-          <div><dt>Last reading</dt><dd id="detail-last-reading">—</dd></div>
-          <div><dt>Last update</dt><dd id="detail-last-update">—</dd></div>
+          <div><dt>Reading freshness</dt><dd id="detail-last-reading">—</dd></div>
+          <div><dt>Last reading time</dt><dd id="detail-last-update">—</dd></div>
         </dl>
-        <div class="bench-note" id="bench-note">Bench sensor — not assigned to a Nilgiris village.</div>
+        <div class="bench-note" id="bench-note">Bench sensor — not assigned to a Nilgiris village. Does not affect village warnings.</div>
       </section>
 
       <section class="panel calibration-panel" aria-labelledby="calibration-title">
@@ -159,7 +178,7 @@
       <span id="api-update-status" role="status">Connecting…</span>
     </footer>
   </main>
-  <script src="/assets/js/soil-moisture-alert.js"></script>
-  <script src="/assets/js/soil-moisture.js"></script>
+  <script src="/assets/js/soil-moisture-alert.js?v=20261209-soil-2"></script>
+  <script src="/assets/js/soil-moisture.js?v=20261209-soil-2"></script>
 </body>
 </html>

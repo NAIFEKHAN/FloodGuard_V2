@@ -9,7 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="/assets/css/dashboard.css?v=20261209-red-warning-1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="/assets/css/dashboard.css?v=20261209-gis-2">
 </head>
 <body class="gmap-theme">
   <!-- Fullscreen Map Application Workspace -->
@@ -147,13 +149,25 @@
           <button class="filter-pill pill-low" data-tier="low" role="tab" aria-selected="false" type="button">Low (<span id="kpi-low-tier">9</span>)</button>
         </div>
 
-        <label class="ranking-sort-control" for="ranking-sort">Sort villages
-          <select id="ranking-sort" aria-label="Sort villages">
-            <option value="score-desc">Highest scenario score</option>
-            <option value="score-asc">Lowest scenario score</option>
-            <option value="name-asc">Village name A–Z</option>
-          </select>
-        </label>
+        <div class="ranking-controls-row">
+          <label class="ranking-sort-control" for="ranking-stage-filter">Stage
+            <select id="ranking-stage-filter" aria-label="Filter by warning stage">
+              <option value="all">All stages</option>
+              <option value="red">RED — Critical</option>
+              <option value="orange">ORANGE — Prepare</option>
+              <option value="yellow">YELLOW — Watch</option>
+              <option value="green">GREEN — Normal</option>
+            </select>
+          </label>
+          <label class="ranking-sort-control" for="ranking-sort">Sort
+            <select id="ranking-sort" aria-label="Sort villages">
+              <option value="stage-desc">Warning stage (RED → GREEN)</option>
+              <option value="score-desc">Highest scenario score</option>
+              <option value="score-asc">Lowest scenario score</option>
+              <option value="name-asc">Village name A–Z</option>
+            </select>
+          </label>
+        </div>
 
         <!-- Column Header Row -->
         <div class="village-list-col-headers" aria-hidden="true">
@@ -676,10 +690,31 @@
     </section>
 
     <!-- Floating Current Risk Overview Card (Top-Right Below Header) -->
-    <section class="gmap-overview-card" id="risk-overview-card" aria-label="District Susceptibility Overview">
+    <section class="gmap-overview-card" id="risk-overview-card" aria-label="District Risk Overview">
       <div class="overview-header">
-        <span class="overview-title">MODELED TIER COUNTS</span>
-        <span class="overview-scope" id="overview-scenario-context">Scenario: Baseline</span>
+        <span class="overview-title">RISK OVERVIEW</span>
+        <span class="overview-scope" id="overview-scenario-context">Simulated Scenario</span>
+      </div>
+      <div class="risk-kpi-grid" aria-label="Warning stage counts">
+        <div class="risk-kpi-box kpi-total">
+          <strong id="kpi-overview-total" class="risk-kpi-val">—</strong>
+          <span class="risk-kpi-label">Villages</span>
+        </div>
+        <div class="risk-kpi-box kpi-green">
+          <strong id="kpi-overview-green" class="risk-kpi-val">—</strong>
+          <span class="risk-kpi-label">Green</span>
+        </div>
+        <div class="risk-kpi-box kpi-yellow">
+          <strong id="kpi-overview-yellow" class="risk-kpi-val">—</strong>
+          <span class="risk-kpi-label">Yellow</span>
+        </div>
+        <div class="risk-kpi-box kpi-higher">
+          <strong id="kpi-overview-higher" class="risk-kpi-val">—</strong>
+          <span class="risk-kpi-label">Orange+Red</span>
+        </div>
+      </div>
+      <div class="overview-source-row" id="overview-data-source-badge">
+        Model susceptibility · Scenario simulation
       </div>
       <div class="overview-counts-row">
         <div class="count-item count-high" title="High Susceptibility Tier (Score ≥ 60.0)">
@@ -697,16 +732,18 @@
       </div>
       <section class="bench-sensor-summary" id="bench-sensor-card" aria-label="Bench sensor status">
         <div class="bench-sensor-header">
-          <h2>BENCH SENSOR STATUS</h2>
+          <h2>LIVE SENSOR · FG-BENCH-001</h2>
           <span class="bench-sensor-status bench-sensor-no-data" id="bench-sensor-status" role="status" aria-live="polite">Loading</span>
         </div>
         <dl class="bench-sensor-details">
-          <div><dt>Sensor</dt><dd id="bench-sensor-id">FG-BENCH-001</dd></div>
-          <div><dt>Type</dt><dd>TEST / BENCH</dd></div>
+          <div><dt>Sensor</dt><dd id="bench-sensor-id">FG-BENCH-001 (TEST)</dd></div>
+          <div><dt>ESP32 USB</dt><dd id="bench-usb-state">Laptop bridge</dd></div>
           <div><dt>Soil Moisture</dt><dd id="bench-soil-moisture">—</dd></div>
-          <div><dt>Last Reading</dt><dd id="bench-last-reading">Loading sensor inventory…</dd></div>
+          <div><dt>Raw ADC</dt><dd id="bench-raw-adc">—</dd></div>
+          <div><dt>Freshness</dt><dd id="bench-last-reading">Loading sensor inventory…</dd></div>
           <div><dt>Village</dt><dd>Not assigned</dd></div>
         </dl>
+        <a class="bench-monitor-link" href="/soil-moisture">Open Soil Monitor →</a>
       </section>
     </section>
 
@@ -861,6 +898,7 @@
           </div>
         </div>
         <div class="scenario-header-actions">
+          <span class="sim-badge">SIMULATION MODE</span>
           <span class="badge-tag tag-cyan" id="scenario-status-badge">Normal Rainfall · 1.00×</span>
           <button id="btn-close-scenario" class="scenario-close-btn" aria-label="Close rainfall scenario panel" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -1112,6 +1150,20 @@
           <strong class="comp-val" id="comp-rain-1d">—</strong>
           <span class="comp-sub" id="comp-rain-1d-raw">Max mm (Simulated)</span>
         </div>
+      </div>
+
+      <!-- Associated Village ESP32 Sensor Readings -->
+      <div class="detail-sensor-card" id="detail-sensor-card">
+        <div class="v-weather-header">
+          <span class="v-weather-title">ASSIGNED ESP32 SENSOR</span>
+          <span class="v-weather-status" id="detail-sensor-badge">Not Available</span>
+        </div>
+        <dl class="detail-sensor-grid">
+          <div><dt>Sensor ID</dt><dd id="detail-sensor-id">Not Available</dd></div>
+          <div><dt>Soil Moisture</dt><dd id="detail-sensor-moisture">Not Available</dd></div>
+          <div><dt>Raw ADC</dt><dd id="detail-sensor-adc">Not Available</dd></div>
+          <div><dt>Last Updated</dt><dd id="detail-sensor-updated">Not Available</dd></div>
+        </dl>
       </div>
 
       <!-- Live Weather Context for Selected Village -->
@@ -1559,7 +1611,8 @@
 
   <!-- External Libraries -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="/assets/js/ranking.js"></script>
-  <script src="/assets/js/dashboard.js?v=20261209-red-warning-1"></script>
+  <script src="/assets/js/dashboard.js?v=20261209-gis-2"></script>
 </body>
 </html>

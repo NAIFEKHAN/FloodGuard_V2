@@ -225,7 +225,7 @@ h2 {
   margin: 7px 0 5px;
 }
 
-.users-panel {
+.users-panel, .history-panel {
   margin-bottom: 16px;
 }
 

@@ -579,3 +579,71 @@ def test_existing_health_and_baseline_model_responses_remain_available(
     payload = model.json()
     assert payload["record_count"] == 40
     assert payload["future_sensor_features"]["soil_moisture"]["included_in_training"] is False
+
+
+def test_super_admin_sensor_assignment_workflow_and_auth(
+    sensor_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from backend.app import admin_store
+
+    monkeypatch.setenv("FLOODGUARD_DATABASE_PATH", str(tmp_path / "sensor-test.sqlite3"))
+    admin_store.ensure_schema()
+    admin_store.create_super_admin(
+        full_name="Test Admin",
+        email="sensor-admin@example.org",
+        password="AdminPassword!123",
+    )
+
+    _register(
+        sensor_client,
+        sensor_id="FG-BENCH-001",
+        village_code=None,
+        is_test=True,
+    )
+
+    assert sensor_client.get("/api/admin/sensors").status_code == 401
+    assert (
+        sensor_client.patch(
+            "/api/admin/sensors/FG-BENCH-001",
+            json={"village_lgd_code": VILLAGE_CODE},
+        ).status_code
+        == 401
+    )
+
+    login = sensor_client.post(
+        "/api/admin/auth/login",
+        json={"email": "sensor-admin@example.org", "password": "AdminPassword!123"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    listed = sensor_client.get("/api/admin/sensors", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()["records"][0]["village_lgd_code"] is None
+
+    # Non-test requires village
+    invalid = sensor_client.patch(
+        "/api/admin/sensors/FG-BENCH-001",
+        headers=headers,
+        json={"village_lgd_code": None, "is_test": False},
+    )
+    assert invalid.status_code == 422
+
+    # Assign village explicitly while keeping record metadata valid
+    assigned = sensor_client.patch(
+        "/api/admin/sensors/FG-BENCH-001",
+        headers=headers,
+        json={
+            "village_lgd_code": VILLAGE_CODE,
+            "latitude": 11.487,
+            "longitude": 76.912,
+            "is_test": False,
+        },
+    )
+    assert assigned.status_code == 200
+    body = assigned.json()
+    assert body["village_lgd_code"] == VILLAGE_CODE
+    assert body["latitude"] == 11.487
+    assert body["is_test"] is False

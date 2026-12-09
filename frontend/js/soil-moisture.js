@@ -40,7 +40,17 @@
     chartEmpty: $("chart-empty"),
     chartCount: $("chart-count"),
     history: $("alert-history"),
-    apiStatus: $("api-update-status")
+    apiStatus: $("api-update-status"),
+    refreshDot: $("refresh-dot"),
+    connCardUsb: $("conn-card-usb"),
+    connUsbStatus: $("conn-usb-status"),
+    connUsbNote: $("conn-usb-note"),
+    connCardProbe: $("conn-card-probe"),
+    connProbeStatus: $("conn-probe-status"),
+    connProbeNote: $("conn-probe-note"),
+    connCardEc2: $("conn-card-ec2"),
+    connEc2Status: $("conn-ec2-status"),
+    connEc2Note: $("conn-ec2-note")
   };
 
   let selectedSensorId = BENCH_SENSOR_ID;
@@ -180,12 +190,71 @@
     return latest;
   }
 
+  function updateConnectivityCards(sensor, status, validMoisture, latest) {
+    const isLive = status === "online" && validMoisture;
+    if (elements.refreshDot) {
+      elements.refreshDot.classList.toggle("is-live", isLive);
+    }
+
+    if (elements.connUsbStatus && elements.connCardUsb && elements.connUsbNote) {
+      if (isLive) {
+        elements.connUsbStatus.textContent = "Telemetry Active (Bridge/Wi-Fi)";
+        elements.connUsbNote.textContent = "Recent readings are reaching the backend from device/bridge.";
+        elements.connCardUsb.className = "conn-card conn-live";
+      } else {
+        elements.connUsbStatus.textContent = "Not verified from server";
+        elements.connUsbNote.textContent = "Run tools/esp32_serial_bridge.py on laptop for local USB link state.";
+        elements.connCardUsb.className = "conn-card conn-offline";
+      }
+    }
+
+    if (elements.connProbeStatus && elements.connCardProbe && elements.connProbeNote) {
+      const hasRaw = latest && latest.raw_value !== null && latest.raw_value !== undefined;
+      if (isLive && hasRaw) {
+        elements.connProbeStatus.textContent = `Valid Signal · ADC ${latest.raw_value}`;
+        elements.connProbeNote.textContent = `Measured ${formatMoisture(latest.soil_moisture_percent)} within 0–100% range.`;
+        elements.connCardProbe.className = "conn-card conn-live";
+      } else if (validMoisture && latest) {
+        elements.connProbeStatus.textContent = `Last Signal Aged · ${hasRaw ? `ADC ${latest.raw_value}` : formatMoisture(latest.soil_moisture_percent)}`;
+        elements.connProbeNote.textContent = `Last probe sample received ${formatElapsed(sensor?.age_seconds, latest.received_at)}.`;
+        elements.connCardProbe.className = "conn-card conn-warn";
+      } else {
+        elements.connProbeStatus.textContent = "No valid probe reading";
+        elements.connProbeNote.textContent = "Check GPIO34 wiring and soil probe power (3V3 / GND).";
+        elements.connCardProbe.className = "conn-card conn-offline";
+      }
+    }
+
+    if (elements.connEc2Status && elements.connCardEc2 && elements.connEc2Note) {
+      if (isLive) {
+        elements.connEc2Status.textContent = "LIVE · Received by EC2";
+        elements.connEc2Note.textContent = `Last ingested ${formatElapsed(sensor?.age_seconds, latest?.received_at)} (${formatTimestamp(latest?.received_at)}).`;
+        elements.connCardEc2.className = "conn-card conn-live";
+      } else if (status === "stale") {
+        elements.connEc2Status.textContent = "STALE · Delayed";
+        elements.connEc2Note.textContent = `Last ingested ${formatElapsed(sensor?.age_seconds, latest?.received_at)} (older than 10 min).`;
+        elements.connCardEc2.className = "conn-card conn-warn";
+      } else if (status === "offline") {
+        elements.connEc2Status.textContent = "OFFLINE · No recent upload";
+        elements.connEc2Note.textContent = latest
+          ? `Last ingested ${formatElapsed(sensor?.age_seconds, latest.received_at)}.`
+          : "No readings received by backend yet.";
+        elements.connCardEc2.className = "conn-card conn-offline";
+      } else {
+        elements.connEc2Status.textContent = "AWAITING DATA";
+        elements.connEc2Note.textContent = "No sensor reading has reached the backend yet.";
+        elements.connCardEc2.className = "conn-card conn-offline";
+      }
+    }
+  }
+
   function renderCurrent(sensor) {
     const status = normalizedStatus(sensor.status);
     const latest = updateSensorDetails(sensor);
     const value = latest?.soil_moisture_percent;
     const validMoisture = typeof value === "number" && Number.isFinite(value) &&
       value >= 0 && value <= 100;
+    updateConnectivityCards(sensor, status, validMoisture, latest);
 
     if (status !== "online") {
       if (validMoisture && latest?.received_at) {
@@ -409,6 +478,7 @@
     elements.calibrationDry.textContent = "4095";
     elements.calibrationWet.textContent = "2082";
     lastKnownReading = null;
+    updateConnectivityCards(null, "no_data", false, null);
     setSensorAlertUnavailable("no_data", null, "This sensor is not registered in FloodGuard.");
     elements.chartCount.textContent = "Waiting for readings";
     renderChart([]);
@@ -416,6 +486,7 @@
   }
 
   function renderApiError(error) {
+    updateConnectivityCards(null, "unavailable", false, null);
     setSensorAlertUnavailable("unavailable", null, "Could not refresh sensor data. Current alert evaluation is unavailable.");
     elements.bannerMessage.textContent = `Could not refresh sensor data: ${error.message}`;
     elements.apiStatus.textContent = "Sensor API unavailable";

@@ -351,6 +351,65 @@ def list_sensors() -> list[dict[str, object]]:
         return [_sensor_dict(connection, row, now=now) for row in rows]
 
 
+def update_sensor_assignment(
+    sensor_id: str,
+    *,
+    sensor_name: str | None = None,
+    village_lgd_code: str | None = None,
+    village_lgd_code_set: bool = False,
+    latitude: float | None = None,
+    latitude_set: bool = False,
+    longitude: float | None = None,
+    longitude_set: bool = False,
+    is_test: bool | None = None,
+) -> dict[str, object]:
+    """Update sensor metadata or village assignment without altering past readings."""
+    with _connection() as connection:
+        with connection:
+            existing = connection.execute(
+                "SELECT * FROM sensors WHERE sensor_id = ?", (sensor_id,)
+            ).fetchone()
+            if existing is None:
+                raise SensorNotFoundError(sensor_id)
+
+            next_name = sensor_name.strip() if sensor_name is not None else existing["sensor_name"]
+            if not next_name:
+                raise ValueError("sensor_name must not be blank.")
+            next_village = (
+                village_lgd_code if village_lgd_code_set else existing["village_lgd_code"]
+            )
+            next_lat = latitude if latitude_set else existing["latitude"]
+            next_lng = longitude if longitude_set else existing["longitude"]
+            next_is_test = bool(existing["is_test"]) if is_test is None else bool(is_test)
+
+            if not next_is_test and not next_village:
+                raise ValueError("A village LGD code is required for non-test sensors.")
+
+            connection.execute(
+                """
+                UPDATE sensors
+                SET sensor_name = ?,
+                    village_lgd_code = ?,
+                    latitude = ?,
+                    longitude = ?,
+                    is_test = ?
+                WHERE sensor_id = ?
+                """,
+                (
+                    next_name,
+                    next_village,
+                    next_lat,
+                    next_lng,
+                    int(next_is_test),
+                    sensor_id,
+                ),
+            )
+    updated = get_sensor(sensor_id)
+    if updated is None:
+        raise RuntimeError(f"Sensor {sensor_id!r} disappeared after assignment update.")
+    return updated
+
+
 def insert_reading(
     *,
     sensor_id: str,

@@ -17,6 +17,9 @@ numba>=0.59,<1.0
 scikit-learn>=1.4,<2.0
 xgboost>=2.0,<4.0
 
+# Hardware / ESP32 USB Serial Bridge (optional)
+pyserial>=3.5,<4.0
+
 # Tests
 pytest>=8.0,<9.0
 httpx>=0.27,<1.0
