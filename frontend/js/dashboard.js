@@ -229,6 +229,7 @@
   let activeScenarioMeta = null;
   let villagePolygonsMap = new Map();
   let villageBoundaryLinesMap = new Map();
+  let villageCentroidMarkersMap = new Map();
   let shelterMarkersMap = new Map();
   let selectedVillageLgd = null;
   let currentTierFilter = "all";
@@ -445,6 +446,16 @@
     }
   }
 
+  /** Shared presentation colors for server-evaluated warning stages. */
+  function warningVisualStyle(stage) {
+    return {
+      green: { fill: "#16a34a", stroke: "#15803d", fillOpacity: 0.32, weight: 2, markerRadius: 4, markerBorder: "#ffffff" },
+      yellow: { fill: "#eab308", stroke: "#ca8a04", fillOpacity: 0.32, weight: 2, markerRadius: 4.5, markerBorder: "#ffffff" },
+      orange: { fill: "#f97316", stroke: "#ea580c", fillOpacity: 0.34, weight: 2.2, markerRadius: 4.8, markerBorder: "#ffffff" },
+      red: { fill: "#DC2626", stroke: "#991B1B", fillOpacity: 0.48, weight: 3, markerRadius: 5.5, markerBorder: "#991B1B" }
+    }[stage] || { fill: "#64748b", stroke: "#475569", fillOpacity: 0.25, weight: 1.5, markerRadius: 4, markerBorder: "#ffffff" };
+  }
+
   /** Read the latest server-evaluated warning result for a supported village. */
   function getVillageWarningState(record) {
     const warning = record
@@ -592,7 +603,11 @@
     warningMapEnabled = enabled;
     const badge = $("warning-map-badge");
     const mode = $("warning-map-mode");
-    if (badge) badge.hidden = !enabled;
+    if (badge) {
+      badge.hidden = !enabled;
+      const hasRed = Number(warningSummary?.stage_counts?.red || 0) > 0;
+      badge.classList.toggle("warning-red", enabled && hasRed);
+    }
     if (mode) {
       mode.textContent = warningSummary?.mode_label || "SCENARIO";
     }
@@ -2270,10 +2285,15 @@
       const oldVillage = scenarioRecords.find(v => String(v.village_lgd_code) === String(oldCode));
       if (oldBoundary && oldVillage) {
         const oldWarning = getVillageWarningState(oldVillage);
-        const warningColors = { green: "#16a34a", yellow: "#eab308", orange: "#f97316", red: "#dc2626" };
+        const oldWarnStyle = warningVisualStyle(oldWarning.stage);
+        activeHighlightedPolygon.setStyle({
+          stroke: false,
+          fillColor: warningMapEnabled ? oldWarnStyle.fill : oldTier.color,
+          fillOpacity: warningMapEnabled ? oldWarnStyle.fillOpacity : oldTier.fillOpacity
+        });
         oldBoundary.setStyle({
-          color: warningMapEnabled ? (warningColors[oldWarning.stage] || "#64748b") : oldTier.stroke,
-          weight: warningMapEnabled ? 2.5 : 2
+          color: warningMapEnabled ? oldWarnStyle.stroke : oldTier.stroke,
+          weight: warningMapEnabled ? oldWarnStyle.weight : 2
         });
       }
       if (activeHighlightedPolygon._path) {
@@ -2666,6 +2686,22 @@
     }
 
     // Synchronize Scenario Drawer Experiment Result Card
+    const expCard = $("scenario-experiment-card");
+    const expStageBadge = $("scen-exp-stage-badge");
+    const expWarnState = getVillageWarningState(record);
+    if (expCard) {
+      expCard.classList.toggle("warning-red", expWarnState.stage === "red");
+    }
+    if (expStageBadge) {
+      if (expWarnState.warning?.status === "available") {
+        expStageBadge.hidden = false;
+        expStageBadge.className = `tier-chip warning-stage-chip warning-${escapeHtml(expWarnState.stage)}`;
+        expStageBadge.textContent = `${expWarnState.stage.toUpperCase()} · ${String(expWarnState.warning.label).toUpperCase()}`;
+      } else {
+        expStageBadge.hidden = true;
+      }
+    }
+
     const expVillageName = $("scen-exp-village-name");
     if (expVillageName) expVillageName.textContent = record.village_name_en || "Selected Village";
 
@@ -2779,11 +2815,15 @@
       warnIcon.textContent = warnState.warning
         ? warnState.stage === "green" ? "✓" : warnState.stage.toUpperCase()
         : "—";
-      warnIcon.style.color = warnState.warning?.color || "#64748b";
+      warnIcon.style.color = warnState.stage === "red"
+        ? "#991B1B"
+        : (warnState.warning?.color || "#64748b");
     }
     if (warnStatus) {
       warnStatus.textContent = warnState.statusText;
-      warnStatus.style.color = warnState.warning?.color || "var(--text-muted)";
+      warnStatus.style.color = warnState.stage === "red"
+        ? "#7F1D1D"
+        : (warnState.warning?.color || "var(--text-muted)");
     }
     if (warnBadge) {
       warnBadge.className = `v-warn-chip warning-${warnState.stage}`;
@@ -2924,7 +2964,7 @@
         : `<span class="tier-chip ${tier.className}">${tier.label}</span>`;
 
       return `
-        <div class="village-rank-item ${isActive} ${warnState.isWarning ? 'has-warning' : ''}" data-lgd="${escapeHtml(row.village_lgd_code)}" role="option" tabindex="0" title="${escapeHtml(row.village_name_en)} (${escapeHtml(row.taluk_name_en)}) - ${warnState.statusText}">
+        <div class="village-rank-item ${isActive} ${warnState.isWarning ? 'has-warning' : ''} warning-${escapeHtml(warnState.stage)}" data-lgd="${escapeHtml(row.village_lgd_code)}" role="option" tabindex="0" title="${escapeHtml(row.village_name_en)} (${escapeHtml(row.taluk_name_en)}) - ${warnState.statusText}">
           <span class="item-rank">#${rank}</span>
           <div class="item-main">
             <span class="item-name" title="${escapeHtml(row.village_name_en)}">${escapeHtml(row.village_name_en)}</span>
@@ -2974,25 +3014,18 @@
 
         polygon._floodguardScore = score;
 
-        const warningColors = {
-          green: "#16a34a",
-          yellow: "#eab308",
-          orange: "#f97316",
-          red: "#dc2626"
-        };
-        const warningColor = warningColors[warnState.stage] || "#64748b";
-        const fillColor = warningMapEnabled ? warningColor : tier.color;
-        const strokeColor = warningMapEnabled
-          ? (warnState.stage === "green" ? "#15803d" : warningColor)
-          : tier.stroke;
-        const fillOpacity = warningMapEnabled ? 0.32 : tier.fillOpacity;
-        const weight = warningMapEnabled ? 2 : 1.5;
+        const warnStyle = warningVisualStyle(warnState.stage);
+        const warningColor = warnStyle.fill;
+        const fillColor = warningMapEnabled ? warnStyle.fill : tier.color;
+        const strokeColor = warningMapEnabled ? warnStyle.stroke : tier.stroke;
+        const fillOpacity = warningMapEnabled ? warnStyle.fillOpacity : tier.fillOpacity;
+        const weight = warningMapEnabled ? warnStyle.weight : 1.5;
 
         // If not actively highlighted, apply tier/warning stroke
         polygon.setStyle({
           stroke: false,
           fillColor: fillColor,
-          fillOpacity: polygon === activeHighlightedPolygon ? 0.45 : fillOpacity
+          fillOpacity: polygon === activeHighlightedPolygon ? Math.max(0.5, fillOpacity) : fillOpacity
         });
         const boundary = villageBoundaryLinesMap.get(lgdStr);
         if (boundary) {
@@ -3002,11 +3035,30 @@
             fill: false
           });
         }
+        const marker = villageCentroidMarkersMap.get(lgdStr);
+        if (marker) {
+          marker.setStyle({
+            radius: warningMapEnabled ? warnStyle.markerRadius : (warnState.stage === "red" ? 5 : 4),
+            fillColor: warningMapEnabled ? warnStyle.fill : (warnState.stage === "red" ? "#DC2626" : "#0284c7"),
+            color: warningMapEnabled ? warnStyle.markerBorder : (warnState.stage === "red" ? "#991B1B" : "#ffffff"),
+            weight: warnState.stage === "red" ? 2 : 1.5,
+            fillOpacity: 0.95
+          });
+        }
+
+        const tooltipWarnHtml = warningMapEnabled
+          ? (warnState.stage === "red"
+              ? `<br><span style="display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:#FEE2E2;border:1px solid #DC2626;color:#7F1D1D;font-weight:800;">WARNING VIEW · ${escapeHtml(warnState.stage.toUpperCase())} — ${escapeHtml(String(warnState.warning?.label || "Unavailable").toUpperCase())}</span>`
+              : `<br><span style="color:${warningColor};font-weight:800;">WARNING VIEW · ${escapeHtml(warnState.stage.toUpperCase())} — ${escapeHtml(String(warnState.warning?.label || "Unavailable").toUpperCase())}</span>`)
+          : "";
+        const popupWarnBadgeStyle = warnState.stage === "red"
+          ? "display:inline-block;padding:1px 6px;border-radius:4px;background:#FEE2E2;border:1px solid #DC2626;color:#7F1D1D;font-weight:800;"
+          : `color:${warningColor};font-weight:800;`;
 
         polygon.unbindTooltip();
         polygon.bindTooltip(`
           <strong>${escapeHtml(village.village_name_en)}</strong> (${fmt(score, 1)} / 100 - ${tier.tier} SUSCEPTIBILITY)
-          ${warningMapEnabled ? `<br><span style="color:${warningColor};font-weight:800;">WARNING VIEW · ${escapeHtml(warnState.stage.toUpperCase())} — ${escapeHtml(String(warnState.warning?.label || "Unavailable").toUpperCase())}</span>` : ""}
+          ${tooltipWarnHtml}
         `, { sticky: true, className: "polygon-tooltip" });
 
         polygon.unbindPopup();
@@ -3018,7 +3070,7 @@
             <strong>PU Status:</strong> ${escapeHtml(village.pu_status)}<br>
             <strong>Baseline modeled susceptibility:</strong> ${fmt(village.baseline_susceptibility_0_100 ?? village.ml_susceptibility_0_100, 1)} / 100<br>
             <strong>${activeScoreLabel}:</strong> <strong>${fmt(score, 1)} / 100</strong> (${tier.tier})<br>
-            <strong>Decision-support warning:</strong> <strong style="color:${warningColor}">${escapeHtml(warnState.statusText)}</strong><br>
+            <strong>Decision-support warning:</strong> <span style="${popupWarnBadgeStyle}">${escapeHtml(warnState.statusText)}</span><br>
             <strong>Scenario Delta:</strong> <span class="${delta.className}">${delta.text}</span><br>
             <strong>Mean Slope:</strong> ${fmt(village.slope_mean_deg, 1)}°<br>
             <small style="color:#0284c7;font-weight:600;">Click polygon for detailed view</small>
@@ -3171,6 +3223,7 @@
       );
       villagePolygonsMap.clear();
       villageBoundaryLinesMap.clear();
+      villageCentroidMarkersMap.clear();
 
       for (const feature of data.features) {
         const code = String(feature.properties?.village_lgd_code || "");
@@ -3227,6 +3280,7 @@
         });
         marker.bindTooltip(`<strong>${escapeHtml(village.village_name_en)}</strong>`);
         marker.on("click", () => renderVillageDetail(village));
+        villageCentroidMarkersMap.set(code, marker);
         marker.addTo(centroidLayer);
       }
 

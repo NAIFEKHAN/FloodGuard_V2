@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="/assets/css/dashboard.css?v=20261112-origin-route-1">
+  <link rel="stylesheet" href="/assets/css/dashboard.css?v=20261209-red-warning-1">
 </head>
 <body class="gmap-theme">
   <!-- Fullscreen Map Application Workspace -->
@@ -727,9 +727,13 @@
         Tiers use a 0-100 model score, not a calibrated event probability. Baseline uses historical terrain, DEM-derived hydrology and rainfall features. Rainfall scenarios are simulations, not forecasts. Current rainfall is not an input.
       </div>
       <div class="legend-divider"></div>
-      <div class="legend-section-title">DECISION SUPPORT</div>
+      <div class="legend-section-title">DECISION-SUPPORT WARNING STAGES</div>
       <div class="legend-items-list">
-        <div class="legend-item"><span class="legend-dot dot-warning-pulse"></span><span class="legend-label"><strong>Rule-based stage</strong>: advisory context only; not an official warning or event prediction</span></div>
+        <div class="legend-item"><span class="legend-dot dot-warning-red"></span><span class="legend-label"><strong>RED · Warning</strong>: highest rule-based advisory stage</span></div>
+        <div class="legend-item"><span class="legend-dot dot-warning-orange"></span><span class="legend-label"><strong>ORANGE · Prepare</strong>: elevated readiness advisory</span></div>
+        <div class="legend-item"><span class="legend-dot dot-warning-yellow"></span><span class="legend-label"><strong>YELLOW · Watch</strong>: single configured watch signal</span></div>
+        <div class="legend-item"><span class="legend-dot dot-warning-green"></span><span class="legend-label"><strong>GREEN · Normal</strong>: no configured watch signal</span></div>
+        <div class="legend-item"><span class="legend-dot dot-warning-pulse"></span><span class="legend-label">Advisory context only; not an official warning or event prediction</span></div>
       </div>
       <div class="legend-divider"></div>
       <div class="legend-section-title">MAP LAYERS: USE LAYERS TOGGLE</div>
@@ -907,7 +911,10 @@
       <!-- Selected Village Experiment Result Card (Visible when a village is active) -->
       <div class="scenario-experiment-card" id="scenario-experiment-card">
         <div class="experiment-card-header">
-          <span class="exp-card-tag">SELECTED VILLAGE EXPERIMENT RESULT</span>
+          <div class="experiment-card-top">
+            <span class="exp-card-tag">SELECTED VILLAGE EXPERIMENT RESULT</span>
+            <span class="tier-chip warning-stage-chip" id="scen-exp-stage-badge" hidden></span>
+          </div>
           <strong class="exp-village-name" id="scen-exp-village-name">Select a village on the map or list</strong>
         </div>
         <div class="experiment-metrics-row">
@@ -1553,6 +1560,6 @@
   <!-- External Libraries -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/assets/js/ranking.js"></script>
-  <script src="/assets/js/dashboard.js?v=20261112-origin-route-1"></script>
+  <script src="/assets/js/dashboard.js?v=20261209-red-warning-1"></script>
 </body>
 </html>

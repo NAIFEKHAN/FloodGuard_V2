@@ -477,9 +477,13 @@ html, body {
 }
 
 .nav-warning-pill.warning-red {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
+  background: #FEE2E2;
+  color: #7F1D1D;
+  border: 1.5px solid #DC2626;
+}
+
+.nav-warning-pill.warning-red .warn-pill-dot {
+  color: #DC2626;
 }
 
 .nav-warning-pill.warning-unavailable {
@@ -2060,10 +2064,27 @@ html, body {
 .legend-boundary-line { width: 13px; height: 9px; border: 2px solid #14532d; border-radius: 2px; flex-shrink: 0; }
 .detail-score-context { margin: 8px 0; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
 
+.dot-warning-red {
+  background: #DC2626;
+  border: 1.5px solid #991B1B;
+}
+.dot-warning-orange {
+  background: #f97316;
+  border: 1.5px solid #ea580c;
+}
+.dot-warning-yellow {
+  background: #eab308;
+  border: 1.5px solid #ca8a04;
+}
+.dot-warning-green {
+  background: #16a34a;
+  border: 1.5px solid #15803d;
+}
+
 .dot-warning-pulse {
-  background: #ef4444;
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+  background: #DC2626;
+  border: 1.5px solid #991B1B;
+  box-shadow: 0 0 6px rgba(220, 38, 38, 0.75);
   animation: pulseDot 1.5s infinite;
 }
 
@@ -2956,7 +2977,29 @@ html, body {
 }
 
 .village-warning-card.warning-red {
-  border-left: 3px solid #dc2626;
+  background: #FEE2E2;
+  border: 1.5px solid #DC2626;
+  border-left: 5px solid #991B1B;
+  color: #7F1D1D;
+}
+
+.village-warning-card.warning-red .v-warn-sublabel,
+.village-warning-card.warning-red .v-warn-why-label,
+.village-warning-card.warning-red .v-warn-reasons {
+  color: #7F1D1D;
+}
+
+.village-warning-card.warning-red .v-warn-action-box {
+  background: #ffffff;
+  border: 1.5px solid #DC2626;
+}
+
+.village-warning-card.warning-red .v-action-label {
+  color: #991B1B;
+}
+
+.village-warning-card.warning-red .v-action-text {
+  color: #7F1D1D;
 }
 
 .village-warning-card.warning-green {
@@ -2982,9 +3025,9 @@ html, body {
 }
 
 .v-warn-chip.warning-red {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
+  background: #DC2626;
+  color: #ffffff;
+  border: 1.5px solid #991B1B;
 }
 
 .v-warn-chip.warning-unavailable {
@@ -5470,9 +5513,13 @@ html, body {
 }
 
 .nav-warning-pill.warning-red {
-  background: #fef2f2;
-  border-color: #fca5a5;
-  color: #991b1b;
+  background: #FEE2E2;
+  border: 1.5px solid #DC2626;
+  color: #7F1D1D;
+}
+
+.nav-warning-pill.warning-red .warn-pill-dot {
+  color: #DC2626;
 }
 
 .btn-mobile-nav-toggle {
@@ -5875,6 +5922,100 @@ html, body {
   background: #f1f5f9;
   color: #334155;
   border: 1px solid #cbd5e1;
+}
+
+.warning-stage-chip.warning-green {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.warning-stage-chip.warning-yellow {
+  background: #fefce8;
+  color: #854d0e;
+  border: 1px solid #fde68a;
+}
+
+.warning-stage-chip.warning-orange {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1.5px solid #ea580c;
+}
+
+.warning-stage-chip.warning-red,
+.tier-chip.warning-stage-chip.warning-red {
+  background: #DC2626;
+  color: #ffffff;
+  border: 1.5px solid #991B1B;
+  font-weight: 800;
+}
+
+.village-rank-item.warning-red,
+.village-rank-item.has-warning.warning-red {
+  background: #FEE2E2;
+  border: 1.5px solid #DC2626;
+  border-left: 5px solid #991B1B;
+}
+
+.village-rank-item.warning-red .item-rank,
+.village-rank-item.warning-red .item-name,
+.village-rank-item.warning-red .item-score {
+  color: #7F1D1D;
+}
+
+.village-rank-item.warning-red .item-taluk,
+.village-rank-item.warning-red .item-delta {
+  color: #991B1B;
+}
+
+.village-rank-item.warning-red:hover,
+.village-rank-item.warning-red:focus-visible {
+  background: #fecaca;
+  border-color: #991B1B;
+}
+
+.village-rank-item.warning-red.active,
+.village-rank-item.warning-red.is-selected {
+  background: #FEE2E2;
+  border-color: #991B1B;
+  box-shadow: 0 0 0 2px #991B1B;
+}
+
+.experiment-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scenario-experiment-card.warning-red {
+  background: #FEE2E2;
+  border: 2px solid #DC2626;
+}
+
+.scenario-experiment-card.warning-red .experiment-card-header {
+  border-bottom-color: #fca5a5;
+}
+
+.scenario-experiment-card.warning-red .exp-card-tag,
+.scenario-experiment-card.warning-red .exp-metric-label {
+  color: #991B1B;
+}
+
+.scenario-experiment-card.warning-red .exp-village-name,
+.scenario-experiment-card.warning-red .exp-metric-val {
+  color: #7F1D1D;
+}
+
+.scenario-experiment-card.warning-red .exp-metric-col {
+  background: #ffffff;
+  border: 1px solid #fca5a5;
+}
+
+.warning-map-badge.warning-red {
+  background: #FEE2E2;
+  border: 1.5px solid #DC2626;
+  color: #7F1D1D;
 }
 
 .gmap-layers-popup {
